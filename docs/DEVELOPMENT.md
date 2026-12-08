@@ -10,7 +10,7 @@ in game. "The owner" in these pages is the maintainer, who plays the addon.
 | Path | What it is |
 | --- | --- |
 | `RogueHelper/` | The addon. For development a junction in the game's `Interface\AddOns` folder points here, so the game runs these files directly (see the README). |
-| `tools/` | Offline checks: `check.js` (syntax, TOC, forbidden patterns), `mock.lua` (a model of the game), `tests.lua` (87 tests), `run-tests.js` (runs them in a Lua VM), `sim-replay.js` and `sim-replay.lua` (replay simulator logs through the helper's list; `npm run sims`). |
+| `tools/` | Offline checks: `check.js` (syntax, TOC, forbidden patterns), `mock.lua` (a model of the game), `tests.lua` (88 tests), `run-tests.js` (runs them in a Lua VM), `sim-replay.js` and `sim-replay.lua` (replay simulator logs through the helper's list; `npm run sims`). |
 | `logs/` | Logs exported from the simulator's web page, one fight for each rogue preset (`sim-<preset>.csv`; `wowsims-log.csv` is an older Combat SS fight). Data to read. |
 | `docs/REFERENCES.md` | Research notes and sources. |
 
@@ -57,7 +57,10 @@ WoW Forever is client 1.60.x (`## Interface: 16001`) with the Mainline 12.x inte
    ticked lines. Before a change it records what was there (`ns.db.undo`, per character
    and per talent group), so both can be put back. `/rh reset` keeps that record.
    The line in chat after a spec switch and the minimap tooltip only tell; they change
-   nothing.
+   nothing. The game itself fills free buttons with spells that become known (its
+   setting `AutoPushSpellToActionBar`, event `SPELL_PUSHED_TO_ACTIONBAR`): the addon
+   counts those and says so (`Layout.PushLine`, `Layout.PushStatus`, `Layout.AutoPush`),
+   and never changes that setting or empties a button. The model: `M.cvars`, `M.Push`.
 6. **The addon folder is live.** Leave every file syntactically valid. Changed Lua is picked
    up on `/reload`; a new file or a TOC change needs a full game restart.
 

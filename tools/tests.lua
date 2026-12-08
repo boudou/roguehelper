@@ -2676,6 +2676,48 @@ test("layout: one line in chat after a switch to the other talents", function()
     NoErrors(ns)
 end)
 
+test("layout: spells the game puts on free buttons are named as the game's work", function()
+    local ns = Start()
+    local Layout = ns.Layout
+    eq(Layout.AutoPush(), true, "the game's setting is on at first")
+    eq(Layout.PushLine(), nil, "nothing to say before the game placed anything")
+    ok(string.find(Layout.PushStatus(), "is on", 1, true), "status: on")
+    ok(string.find(Layout.PushStatus(), "/console AutoPushSpellToActionBar 0", 1, true), "status: how to stop it")
+
+    -- A switch of talents: the game puts two talent spells on free buttons.
+    SwitchTo("combatSwords")
+    local first, second = M.Push("Riposte"), M.Push("Blade Flurry")
+    eq(first, 1, "the first free button")
+    eq(second, 2, "then the next")
+    M.Advance(3)
+    eq(Printed("the game, not this addon, put 2 spells on free buttons (action slots 1, 2). To stop that, type: /console AutoPushSpellToActionBar 0"), 1,
+        "said once after the switch")
+    eq(M.actions[1][2], M.SpellID("Riposte"), "the addon took nothing off")
+    eq(Layout.PushLine(), nil, "and not said twice")
+    ok(string.find(Layout.PushStatus(), "2 spells put on buttons by the game since login", 1, true), "status keeps the count")
+
+    -- The setting off: nothing is placed, and the line is not said.
+    M.cvars.AutoPushSpellToActionBar = "0"
+    eq(Layout.AutoPush(), false, "off")
+    SwitchTo("deathMark")
+    eq(M.Push("Hemorrhage"), nil, "the game places nothing")
+    M.Advance(3)
+    eq(Printed("the game, not this addon"), 1, "no second line")
+    ok(string.find(Layout.PushStatus(), "is off", 1, true), "status: off")
+    SlashCmdList.ROGUEHELPER("check")
+    eq(Printed("the game's setting \"new spells go on free buttons\" is off"), 1, "/rh check tells the setting")
+
+    -- A game that still places with the setting off is named as that.
+    M.Fire("SPELL_PUSHED_TO_ACTIONBAR", M.SpellID("Hemorrhage"), 7, 1)
+    ok(string.find(Layout.PushLine(), "although its setting for that is off", 1, true), "placed with the setting off")
+
+    -- A game that does not know the setting.
+    M.cvars.AutoPushSpellToActionBar = nil
+    eq(Layout.AutoPush(), nil, "not readable")
+    ok(string.find(Layout.PushStatus(), "could not be read", 1, true), "status says so")
+    NoErrors(ns)
+end)
+
 test("layout: fill the bars, then put them back", function()
     local ns = Start()
     local Layout = ns.Layout

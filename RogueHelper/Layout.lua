@@ -435,6 +435,69 @@ function Layout.SetupLine()
 end
 
 ---------------------------------------------------------------------------
+-- What the game itself puts on buttons
+---------------------------------------------------------------------------
+-- The game puts a spell that becomes known on the first free button (its
+-- setting AutoPushSpellToActionBar, on by default), and a switch to the other
+-- talents makes their spells known again: empty buttons fill up. That is not
+-- this addon's work, so it says so. It only tells: it never changes the setting
+-- and never takes a spell off a button.
+local PUSH = "AutoPushSpellToActionBar"
+local STOP = "/console " .. PUSH .. " 0"
+local push = { total = 0, fresh = 0, slots = {} }
+
+-- true: the setting is on, false: off, nil: the game does not say.
+function Layout.AutoPush()
+    local value = ns.Call(C_CVar and C_CVar.GetCVar, PUSH)
+    if value == nil then value = ns.Call(GetCVar, PUSH) end
+    if value == nil then return nil end
+    return tostring(value) ~= "0"
+end
+
+-- The game said it put a spell on a button (SPELL_PUSHED_TO_ACTIONBAR).
+local function Pushed(_, _, slot)
+    push.total, push.fresh = push.total + 1, push.fresh + 1
+    slot = ns.Plain(slot)
+    if type(slot) == "number" and #push.slots < 24 then push.slots[#push.slots + 1] = slot end
+end
+
+local function PushedSlots()
+    if #push.slots == 0 then return "" end
+    table.sort(push.slots)
+    return " (action slot" .. (#push.slots == 1 and " " or "s ") .. table.concat(push.slots, ", ") .. ")"
+end
+
+-- One line about the spells the game put on buttons since the last such line,
+-- or nil when there were none. `keep` leaves the count for the next call.
+function Layout.PushLine(keep)
+    if push.fresh == 0 then return nil end
+    local text = "the game, not this addon, put " .. Plural(push.fresh, "spell") .. " on free buttons" .. PushedSlots()
+    local on = Layout.AutoPush()
+    if on == false then
+        text = text .. ", although its setting for that is off."
+    else
+        text = text .. ". To stop that, type: " .. STOP
+    end
+    if not keep then push.fresh, push.slots = 0, {} end
+    return text
+end
+
+-- The state of the game's setting, for /rh check and /rh status.
+function Layout.PushStatus()
+    local on = Layout.AutoPush()
+    local text
+    if on == nil then
+        text = "the game's setting \"new spells go on free buttons\" could not be read"
+    elseif on then
+        text = "the game's setting \"new spells go on free buttons\" is on: a switch of talents fills free buttons. To stop that, type: " .. STOP
+    else
+        text = "the game's setting \"new spells go on free buttons\" is off"
+    end
+    if push.total > 0 then text = text .. " (" .. Plural(push.total, "spell") .. " put on buttons by the game since login)" end
+    return text
+end
+
+---------------------------------------------------------------------------
 -- Writing buttons
 ---------------------------------------------------------------------------
 local function Blocked(what)
@@ -730,6 +793,9 @@ ns.On("START", function()
         if InCombatLockdown() then return end
         waiting = false
         ns.Say((Layout.SetupLine()))
+        -- The spells the game put on free buttons during the switch.
+        local pushed = Layout.PushLine()
+        if pushed then ns.Say(pushed) end
     end
     local function Look()
         local group = Group()
@@ -738,6 +804,7 @@ ns.On("START", function()
         end
         if waiting then Later() end
     end
+    ns.OnEvent("SPELL_PUSHED_TO_ACTIONBAR", Pushed)
     ns.OnEvent("ACTIVE_TALENT_GROUP_CHANGED", Look)
     ns.OnEvent("PLAYER_REGEN_ENABLED", Look)
     ns.On("TALENTS", Look)

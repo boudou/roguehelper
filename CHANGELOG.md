@@ -4,6 +4,14 @@ Notable changes to Rogue Helper. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.6.7] - 2026-12-08
+
+`/reload` is enough.
+
+### Added
+
+- The addon says when the game itself fills free action buttons. The game puts a spell that becomes known on the first free button (its setting `AutoPushSpellToActionBar`, on by default), and a switch to the other talents makes their spells known again. After a spec switch a second line in chat counts those spells, names their action slots and gives the command that stops the game doing it: `/console AutoPushSpellToActionBar 0`. `/rh check` and `/rh status` tell whether the setting is on. The addon only tells: it does not change the setting and takes nothing off a button.
+
 ## [0.6.6] - 2026-12-08
 
 Every build was checked against a fight of the WoWSims Forever simulator, one for each of its rogue presets. `/reload` is enough.
@@ -102,6 +110,7 @@ The first version in this repository. Everything before it was built in December
 - The settings window with a minimap button, the macro writer, `/rprobe`.
 - `RH Ghostly` as a cast sequence; Preparation as its own setting.
 
-[Unreleased]: https://github.com/boudou/roguehelper/compare/v0.6.6...HEAD
+[Unreleased]: https://github.com/boudou/roguehelper/compare/v0.6.7...HEAD
+[0.6.7]: https://github.com/boudou/roguehelper/compare/v0.6.6...v0.6.7
 [0.6.6]: https://github.com/boudou/roguehelper/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/boudou/roguehelper/releases/tag/v0.6.5

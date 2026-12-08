@@ -33,7 +33,7 @@ does not let an addon cast spells.
 - Two buttons, one for each weapon: a click puts the chosen poison or sharpening stone from
   your bags on that weapon.
 
-Version 0.6.6. Made for Subtlety with Death Mark first. Combat swords has been played for a
+Version 0.6.7. Made for Subtlety with Death Mark first. Combat swords has been played for a
 few fights; Assassination, Combat daggers and plain Hemorrhage have rules too but have not
 been played with it.
 
@@ -79,7 +79,7 @@ the `.toc` file restart the game.
 | `/rh bars`, `/rh keys` | Opens the Bars and keys tab. |
 | `/rh list` | Prints the current priority list to chat. |
 | `/rh status` | Prints the build it found and what it can read. |
-| `/rh check` | Prints one line: the active build and what its macros, bars and keys lack. |
+| `/rh check` | Prints the active build and what its macros, bars and keys lack, then whether the game's own setting that fills free buttons is on. |
 | `/rh fights` | Prints how long your targets live, as far as it has learned. `/rh fights clear` forgets it. |
 | `/rh lock`, `/rh unlock` | Fixes the icon in place, or lets you drag it. |
 | `/rh middle` | Puts the icon and the two weapon buttons back in the middle of the screen, for when one is lost under another addon's frame. |
@@ -238,6 +238,13 @@ same macros. Action bars are different, each talent set has its own. So:
   it changes nothing. In a fight the line waits for the end of the fight. The same line is
   in the tooltip of the minimap button (green when all is as proposed), and `/rh check`
   prints it.
+- **Free buttons that fill up after a spec switch are the game's work, not the addon's.**
+  The game puts every spell that becomes known on the first free button, and a spec
+  switch makes the talents' spells known again. The addon says so in a second line
+  (`the game, not this addon, put 4 spells on free buttons ...`). To stop the game doing
+  it, type `/console AutoPushSpellToActionBar 0` once on that character. A spell learned
+  at a trainer then no longer lands on a bar by itself: drag it from the spellbook.
+  `/rh status` tells whether the setting is on.
 - Press "Fill the bars" once on each spec: it creates the macros that are missing and puts
   them on that spec's bars. Nothing of the other spec changes.
 - An old macro is renamed, not made again: when an `RH ...` macro that the active talents
@@ -381,7 +388,7 @@ What has not been seen in game yet is listed, version by version, in
 ```
 cd tools
 npm install      # once
-npm run all      # syntax check and 87 tests, one to two minutes
+npm run all      # syntax check and 88 tests, one to two minutes
 npm run sims     # every simulator log in logs/ against the helper's list
 ```
 
@@ -399,7 +406,7 @@ There is no Lua interpreter to install: the checks run in Node.js (22 or newer).
 
 ## Status
 
-- **Checked offline:** every file parses, and 87 tests pass against a model of the game.
+- **Checked offline:** every file parses, and 88 tests pass against a model of the game.
   They cover the rotation for six builds, hidden ("secret") values, the timers, the fight
   lengths, the borders, the macros, the settings window, filling and restoring bars and
   keys, and the poison buttons.
