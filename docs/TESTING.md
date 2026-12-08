@@ -7,13 +7,23 @@ what you saw is welcome, also when it simply worked.
 How to record what the game does: see "Testing in game" in the README (`/rprobe`, then
 `/reload`).
 
+## 0.6.8
+
+- The "Bars and keys" tab: is the line "The game puts new spells on free buttons" at the
+  bottom readable in all three looks, and does it show what the game has (unticked
+  after `/console AutoPushSpellToActionBar 0`)?
+- Tick it, switch talents: do free buttons fill? Untick it, drag the spells off, switch
+  twice: do they stay free? Does `/rh status` follow each click?
+- Does the tick keep its state after a relog (the game keeps the setting, not the addon)?
+- Is the taller settings window still fully on screen at your UI scale?
+
 ## 0.6.7
 
 - Switch to the other talents with a few free action buttons. Does a second line in chat
   say `the game, not this addon, put N spells on free buttons (action slots ...)`, and
   are those the buttons that filled?
-- Type `/console AutoPushSpellToActionBar 0`, drag the spells off and switch twice. Do
-  the buttons stay free? Does `/rh status` say the setting is off, also after a relog?
+- With `/console AutoPushSpellToActionBar 0` typed (seen in game: the buttons then stay
+  free): does `/rh status` say the setting is off, also after a relog?
 - If buttons still fill with the setting off: does the line end in "although its setting
   for that is off", or is there no second line at all (then the game does not announce
   what it places)?
