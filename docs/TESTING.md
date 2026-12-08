@@ -7,6 +7,17 @@ what you saw is welcome, also when it simply worked.
 How to record what the game does: see "Testing in game" in the README (`/rprobe`, then
 `/reload`).
 
+## 0.6.7
+
+- Switch to the other talents with a few free action buttons. Does a second line in chat
+  say `the game, not this addon, put N spells on free buttons (action slots ...)`, and
+  are those the buttons that filled?
+- Type `/console AutoPushSpellToActionBar 0`, drag the spells off and switch twice. Do
+  the buttons stay free? Does `/rh status` say the setting is off, also after a relog?
+- If buttons still fill with the setting off: does the line end in "although its setting
+  for that is off", or is there no second line at all (then the game does not announce
+  what it places)?
+
 ## 0.6.6
 
 The rules below come from the simulator's list and logs; none was seen in game

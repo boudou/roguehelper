@@ -1201,6 +1201,7 @@ SlashCmdList.ROGUEHELPER = function(text)
         ns.Say(ns.db.enabled and "enabled." or "disabled.")
     elseif command == "check" and Layout then
         ns.Say((Layout.SetupLine()))
+        ns.Say(Layout.PushLine(true) or Layout.PushStatus())
     elseif command == "status" then
         for _, line in ipairs(Display.Status()) do ns.Say(line) end
         if Options.lookError then ns.Say("last fault in the look of the settings window: " .. Options.lookError) end

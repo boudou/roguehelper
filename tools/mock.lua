@@ -642,6 +642,22 @@ C_UnitAuras = {
 ---------------------------------------------------------------------------
 -- M.talents[definition ID] = rank. One tree, one node per talent.
 C_ClassTalents = { GetActiveConfigID = function() return M.talentsReadable and 1 or nil end }
+-- Settings of the game (M.cvars). The game gives them as strings.
+C_CVar = { GetCVar = function(name) return M.cvars[name] end }
+function GetCVar(name) return M.cvars[name] end
+-- What the game does with a spell that becomes known while its setting is on:
+-- it goes on the first free button and the game says so. Returns the slot.
+function M.Push(spell)
+    if M.cvars.AutoPushSpellToActionBar == "0" then return nil end
+    for slot = 1, 120 do
+        if not M.actions[slot] then
+            M.actions[slot] = { "spell", M.SpellID(spell) }
+            M.Fire("SPELL_PUSHED_TO_ACTIONBAR", M.SpellID(spell), slot, math.floor((slot - 1) / 12) + 1)
+            M.Fire("ACTIONBAR_SLOT_CHANGED", slot)
+            return slot
+        end
+    end
+end
 C_SpecializationInfo = {
     GetActiveSpecGroup = function() return M.talentGroup end,
     GetCombatConfigIDForSpecGroup = function() return M.talentsReadable and 1 or nil end,
@@ -1024,6 +1040,7 @@ function M.Reset()
     EllesmereUI = nil -- another addon's table; a test that wants it sets it before Start
     M.actions, M.macros, M.cursor = {}, {}, nil
     M.talentGroup, M.groupActions = 1, {} -- the active talent group and the bars of the other one
+    M.cvars = { AutoPushSpellToActionBar = "1" } -- the game's own settings, as strings
     M.renameDropsButtons = false          -- true: a renamed macro is not followed by its buttons
     M.ranks = {}                     -- [spell name] = ID of the rank the character has
     M.refuseSlots, M.refuseKeys = {}, {} -- [slot] / [key] = true: the game ignores the change
