@@ -1,0 +1,14 @@
+{
+  "name": "roguehelper-tools",
+  "private": true,
+  "description": "Offline checks for the RogueHelper addon: Lua 5.1 syntax check and logic tests against a mock of the WoW API.",
+  "scripts": {
+    "check": "node check.js",
+    "test": "node run-tests.js",
+    "all": "node check.js && node run-tests.js"
+  },
+  "dependencies": {
+    "fengari": "^0.1.5",
+    "luaparse": "^0.3.1"
+  }
+}

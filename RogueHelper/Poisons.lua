@@ -1,0 +1,618 @@
+-- Poisons: two buttons, one for each weapon hand. A click puts the chosen
+-- poison or stone from the bags on that weapon. The click is the player's:
+-- the button runs a small macro text (/use the item, /use the weapon slot),
+-- the way the Easy Poisons addon does it. The addon only prepares that text.
+--
+-- The buttons are "secure": the game lets nobody change, show, hide or move
+-- them in combat. Every such change waits for the end of the fight (`dirty`).
+
+local _, ns = ...
+
+local Poisons = {}
+ns.Poisons = Poisons
+
+local GAP = 4          -- between the two buttons
+local HANDLE = 12      -- the strip to drag, shown while unlocked
+local WARN_SECONDS = 300
+
+Poisons.HANDS = {
+    { key = "main", slot = 16, label = "Main hand" },
+    { key = "off", slot = 17, label = "Off hand" },
+}
+
+-- The clicks a button knows. Each has a choice of its own, so one weapon can
+-- get a poison on a click and a stone with a key held (this game lets a weapon
+-- carry both). `store` is added to the hand's key in ns.db.poisons, `prefix`
+-- is how a secure button names the held key in its attributes.
+Poisons.WAYS = {
+    { key = "click", label = "Click", store = "", prefix = "" },
+    { key = "shift", label = "Shift + click", store = "Shift", prefix = "shift-" },
+    { key = "ctrl", label = "Ctrl + click", store = "Ctrl", prefix = "ctrl-" },
+}
+local wayByKey = {}
+for _, way in ipairs(Poisons.WAYS) do wayByKey[way.key] = way end
+
+-- What a hand can get. `words` is what the item's English name contains.
+-- `ids` are item numbers, best first: the poisons as the Easy Poisons addon
+-- lists them, the stones from memory (not checked on this game version). An
+-- item is known by its number or by its name, so a stone or a rank that is
+-- missing here is still found on an English client.
+Poisons.KINDS = {
+    { key = "none", label = "Nothing" },
+    { key = "instant", label = "Instant Poison", words = "instant poison",
+        ids = { 21927, 8928, 8927, 8926, 6950, 6949, 6947 } },
+    { key = "deadly", label = "Deadly Poison", words = "deadly poison",
+        ids = { 22054, 22053, 20844, 8985, 8984, 2893, 2892 } },
+    { key = "wound", label = "Wound Poison", words = "wound poison",
+        ids = { 22055, 10922, 10921, 10920, 10918 } },
+    { key = "crippling", label = "Crippling Poison", words = "crippling poison", ids = { 3776, 3775 } },
+    { key = "mindNumbing", label = "Mind-numbing Poison", words = "numbing poison", ids = { 9186, 6951, 5237 } },
+    { key = "anesthetic", label = "Anesthetic Poison", words = "anesthetic poison", ids = { 43237, 21835 } },
+    { key = "sharpening", label = "Sharpening stone (edged weapons)", words = "sharpening stone",
+        ids = { 23529, 23528, 18262, 12404, 7964, 2871, 2863, 2862, 23122 } },
+    { key = "weight", label = "Weightstone (blunt weapons)", words = "weightstone",
+        ids = { 28421, 28420, 12643, 7965, 3241, 3240, 3239 } },
+}
+
+local kindByKey, kindOfID, placeOfID = {}, {}, {}
+for _, kind in ipairs(Poisons.KINDS) do
+    kindByKey[kind.key] = kind
+    for place, id in ipairs(kind.ids or {}) do
+        kindOfID[id] = kind.key
+        placeOfID[id] = #kind.ids - place + 1 -- higher is better
+    end
+end
+
+local holder, handle, ticker
+local hands = {}       -- [hand key] = { button, visual, icon, time, count, charges, text }
+local found = {}       -- [kind key] = the best item of that kind in the bags: { id, name, count, icon, score }
+local dirty = false    -- something is to be done to the secure buttons after the fight
+
+---------------------------------------------------------------------------
+-- The bags
+---------------------------------------------------------------------------
+local function Container(name)
+    return (C_Container and C_Container[name]) or _G[name]
+end
+
+local function ItemApi(name)
+    return (C_Item and C_Item[name]) or _G[name]
+end
+
+-- The item level as the game tells it: the higher rank has the higher level.
+local function ItemLevel(id)
+    local getInfo = ItemApi("GetItemInfo")
+    if type(getInfo) ~= "function" then return 0 end
+    local ok, _, _, _, level = pcall(getInfo, id)
+    level = ok and ns.Plain(level) or nil
+    return type(level) == "number" and level or 0
+end
+
+local function KindOf(id, name)
+    if kindOfID[id] then return kindOfID[id] end
+    if type(name) ~= "string" then return nil end
+    local lower = string.lower(name)
+    for _, kind in ipairs(Poisons.KINDS) do
+        if kind.words and string.find(lower, kind.words, 1, true) then return kind.key end
+    end
+    return nil
+end
+
+-- Looks through the bags and keeps the best item of every kind. Returns true
+-- when that changed anything.
+local function Scan()
+    local slotsOf, infoOf = Container("GetContainerNumSlots"), Container("GetContainerItemInfo")
+    local items = {} -- [item ID] = { id, name, count, icon }
+    if type(slotsOf) == "function" and type(infoOf) == "function" then
+        for bag = 0, 4 do
+            for slot = 1, ns.Call(slotsOf, bag) or 0 do
+                local info = ns.Call(infoOf, bag, slot)
+                if type(info) ~= "table" then info = {} end
+                local id = ns.Plain(info.itemID) or ns.Call(Container("GetContainerItemID"), bag, slot)
+                if type(id) == "number" then
+                    local item = items[id]
+                    if not item then
+                        local link = ns.Plain(info.hyperlink)
+                        local name = type(link) == "string" and string.match(link, "%[(.-)%]") or nil
+                        name = name or ns.Call(ItemApi("GetItemNameByID"), id)
+                        item = { id = id, name = name, count = 0, icon = ns.Plain(info.iconFileID) }
+                        items[id] = item
+                    end
+                    local count = ns.Plain(info.stackCount)
+                    item.count = item.count + (type(count) == "number" and count or 1)
+                end
+            end
+        end
+    end
+
+    local best = {}
+    for id, item in pairs(items) do
+        local kind = KindOf(id, item.name)
+        if kind then
+            item.name = item.name or kindByKey[kind].label
+            item.icon = item.icon or ns.Call(ItemApi("GetItemIconByID"), id) or ns.UNKNOWN_ICON
+            item.score = ItemLevel(id) * 100 + (placeOfID[id] or 0)
+            -- A Consecrated stone only works against undead: the last choice.
+            if string.find(string.lower(item.name), "consecrated", 1, true) then item.score = item.score - 100000 end
+            local now = best[kind]
+            if not now or item.score > now.score or (item.score == now.score and id > now.id) then
+                best[kind] = item
+            end
+        end
+    end
+
+    -- A kind the walk through the bags did not show: ask the game how many of
+    -- each known item the player carries, best rank first. Easy Poisons has
+    -- this second way too, so the first one must have failed somewhere.
+    local countOf = ItemApi("GetItemCount")
+    for _, kind in ipairs(Poisons.KINDS) do
+        if kind.ids and not best[kind.key] then
+            for _, id in ipairs(kind.ids) do
+                local count = ns.Call(countOf, id)
+                if type(count) == "number" and count > 0 then
+                    best[kind.key] = {
+                        id = id, count = count, score = 0,
+                        name = ns.Call(ItemApi("GetItemNameByID"), id) or kind.label,
+                        icon = ns.Call(ItemApi("GetItemIconByID"), id) or ns.UNKNOWN_ICON,
+                    }
+                    break
+                end
+            end
+        end
+    end
+
+    local changed = false
+    for _, kind in ipairs(Poisons.KINDS) do
+        local old, new = found[kind.key], best[kind.key]
+        if (old and old.id) ~= (new and new.id) or (old and old.count) ~= (new and new.count) then changed = true end
+    end
+    found = best
+    return changed
+end
+
+-- The best item of a kind in the bags: { id, name, count, icon }, or nil.
+function Poisons.Best(kind)
+    return found[kind]
+end
+
+---------------------------------------------------------------------------
+-- The weapons
+---------------------------------------------------------------------------
+-- What sits on a weapon now. Returns nil when the game does not tell, else
+-- true or false, the seconds left and the charges.
+-- The global function, not C_Item's: that one does not give the charges here.
+function Poisons.Coating(hand)
+    if type(GetWeaponEnchantInfo) ~= "function" then return nil end
+    local results = { pcall(GetWeaponEnchantInfo) }
+    if not results[1] then return nil end
+    local first = (hand.slot == 16) and 2 or 6
+    local has = results[first]
+    if ns.IsSecret(has) then return nil end
+    if not has then return false end
+    local milliseconds, charges = ns.Plain(results[first + 1]), ns.Plain(results[first + 2])
+    local seconds = type(milliseconds) == "number" and milliseconds / 1000 or nil
+    return true, seconds, type(charges) == "number" and charges or 0
+end
+
+local function HasWeapon(hand)
+    return ns.Call(GetInventoryItemID, "player", hand.slot) ~= nil
+end
+
+-- The kind the player chose for a hand and a way to click ("click" when the
+-- way is left out, else "shift" or "ctrl").
+function Poisons.Choice(hand, way)
+    way = wayByKey[way or "click"]
+    local key = way and ns.db.poisons[hand.key .. way.store]
+    return kindByKey[key] and key or "none"
+end
+
+function Poisons.Choose(hand, kind, way)
+    way = wayByKey[way or "click"]
+    if not way or not kindByKey[kind] then return end
+    ns.db.poisons[hand.key .. way.store] = kind
+    ns.Fire("SETTINGS")
+end
+
+-- What a click on the hand's button does, as macro text. "" when there is
+-- nothing to put on: no weapon, nothing chosen, or none in the bags.
+function Poisons.MacroText(hand, way)
+    local db = ns.db.poisons
+    local item = found[Poisons.Choice(hand, way)]
+    if not db.shown or not item or not HasWeapon(hand) then return "" end
+    local text = "/use item:" .. item.id .. "\n/use " .. hand.slot
+    -- The game asks before it replaces what is on the weapon. This line presses
+    -- "Yes" on that question, as Easy Poisons does.
+    if db.confirm then text = text .. "\n/click StaticPopup1Button1" end
+    return text
+end
+
+---------------------------------------------------------------------------
+-- The buttons
+---------------------------------------------------------------------------
+local function Minutes(seconds)
+    if seconds >= 3600 then return string.format("%.0fh", seconds / 3600) end
+    if seconds >= 60 then return string.format("%dm", math.floor(seconds / 60)) end
+    return string.format("%ds", math.floor(seconds))
+end
+
+-- The parts nobody protects: icon, time left, how many in the bags. This runs
+-- in combat too.
+local function Paint()
+    if not holder then return end
+    for _, hand in ipairs(Poisons.HANDS) do
+        local parts = hands[hand.key]
+        -- The picture is of the plain click, or of the first click that has a choice.
+        local kind = "none"
+        for _, way in ipairs(Poisons.WAYS) do
+            if kind == "none" then kind = Poisons.Choice(hand, way.key) end
+        end
+        local item = found[kind]
+        if kind == "none" then
+            parts.icon:SetTexture(ns.UNKNOWN_ICON)
+            parts.icon:SetDesaturated(true)
+            parts.count:SetText("")
+        elseif item then
+            parts.icon:SetTexture(item.icon)
+            parts.icon:SetDesaturated(false)
+            parts.count:SetText(tostring(item.count))
+        else
+            parts.icon:SetTexture(ns.UNKNOWN_ICON)
+            parts.icon:SetDesaturated(true)
+            parts.count:SetText("|cffff40400|r")
+        end
+
+        parts.missing:SetText(#Poisons.Missing(hand) > 0 and "|cffff4040!|r" or "")
+
+        local coated, seconds, charges = Poisons.Coating(hand)
+        if not HasWeapon(hand) or coated == nil then
+            parts.time:SetText("")
+            parts.charges:SetText("")
+        elseif not coated then
+            parts.time:SetText(kind ~= "none" and "|cffff4040none|r" or "")
+            parts.charges:SetText("")
+        else
+            local text = seconds and Minutes(seconds) or ""
+            if seconds and seconds < WARN_SECONDS then text = "|cffffd200" .. text .. "|r" end
+            parts.time:SetText(text)
+            parts.charges:SetText(charges > 0 and tostring(charges) or "")
+        end
+    end
+end
+
+-- Everything the game protects: the macro text, the place, the size, shown
+-- or not. In combat it is put off until the fight is over.
+local function Arrange()
+    if not holder then return end
+    if InCombatLockdown() then
+        dirty = true
+        return
+    end
+    dirty = false
+    local db = ns.db.poisons
+    local size = db.size
+    holder:SetSize(2 * size + GAP, size)
+    holder:ClearAllPoints()
+    holder:SetPoint(db.point, UIParent, db.relPoint, db.x, db.y)
+    holder:EnableMouse(not db.locked)
+    if db.locked then handle:Hide() else handle:Show() end
+    for i, hand in ipairs(Poisons.HANDS) do
+        local parts = hands[hand.key]
+        local x = (i - 1) * (size + GAP)
+        parts.visual:SetSize(size, size)
+        parts.visual:ClearAllPoints()
+        parts.visual:SetPoint("TOPLEFT", holder, "TOPLEFT", x, 0)
+        parts.button:SetSize(size, size)
+        parts.button:ClearAllPoints()
+        parts.button:SetPoint("TOPLEFT", holder, "TOPLEFT", x, 0)
+        -- "shift-macrotext1" is the text for a left click with Shift held, as
+        -- Easy Poisons names it. A click this list does not know (Alt, the
+        -- right button) falls back to the plain "macrotext": the plain click.
+        -- An empty text does nothing, so "Nothing" on Shift stays nothing.
+        for _, way in ipairs(Poisons.WAYS) do
+            local text = Poisons.MacroText(hand, way.key)
+            if text ~= parts.texts[way.key] then
+                if way.key == "click" then
+                    parts.button:SetAttribute("type", "macro")
+                    parts.button:SetAttribute("type1", "macro")
+                    parts.button:SetAttribute("macrotext", text)
+                end
+                parts.button:SetAttribute(way.prefix .. "macrotext1", text)
+                parts.texts[way.key] = text
+            end
+        end
+    end
+    if db.shown then holder:Show() else holder:Hide() end
+end
+
+local TIP_COLOURS = {
+    white = { 1, 1, 1 }, red = { 1, 0.25, 0.25 }, grey = { 0.6, 0.6, 0.6 }, green = { 0.4, 1, 0.4 },
+    yellow = { 1, 0.82, 0.1 },
+}
+local function Tooltip(self)
+    local hand = self.hand
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("Rogue Helper: " .. string.lower(hand.label))
+    pcall(Poisons.Rescan)
+    -- The title shows even when the rest fails, and then says why.
+    local ok, lines = pcall(Poisons.Tip, hand)
+    if not ok then lines = { { text = "Could not read the settings: " .. tostring(lines), colour = "red" } } end
+    for i = 1, #lines do
+        local colour = TIP_COLOURS[lines[i].colour] or TIP_COLOURS.white
+        GameTooltip:AddLine(lines[i].text, colour[1], colour[2], colour[3], true)
+    end
+    GameTooltip:Show()
+end
+
+local function CreateButtons()
+    holder = CreateFrame("Frame", "RogueHelperPoisons", UIParent)
+    holder:SetFrameStrata("MEDIUM")
+    holder:SetMovable(true)
+    holder:SetClampedToScreen(true)
+    holder:RegisterForDrag("LeftButton")
+    holder:SetScript("OnDragStart", function(self)
+        if not InCombatLockdown() then self:StartMoving() end
+    end)
+    holder:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local point, _, relPoint, x, y = self:GetPoint(1)
+        local db = ns.db.poisons
+        db.point, db.relPoint, db.x, db.y = point, relPoint, x, y
+    end)
+
+    -- The buttons take the mouse themselves, so the strip above them is what
+    -- the player drags. It is a plain frame: it may come and go in combat.
+    handle = CreateFrame("Frame", nil, holder)
+    handle:SetPoint("BOTTOMLEFT", holder, "TOPLEFT", 0, 0)
+    handle:SetPoint("BOTTOMRIGHT", holder, "TOPRIGHT", 0, 0)
+    handle:SetHeight(HANDLE)
+    handle:EnableMouse(true)
+    handle:RegisterForDrag("LeftButton")
+    handle:SetScript("OnDragStart", function() holder:GetScript("OnDragStart")(holder) end)
+    handle:SetScript("OnDragStop", function() holder:GetScript("OnDragStop")(holder) end)
+    local fill = handle:CreateTexture(nil, "BACKGROUND")
+    fill:SetAllPoints(handle)
+    fill:SetColorTexture(0, 0, 0, 0.7)
+    local text = handle:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    text:SetPoint("CENTER")
+    text:SetText("drag")
+    handle.text = text
+
+    for _, hand in ipairs(Poisons.HANDS) do
+        -- The picture is on a frame of its own: the secure button below may
+        -- paint its own textures over anything put on it.
+        local visual = CreateFrame("Frame", nil, holder)
+        local icon = visual:CreateTexture(nil, "ARTWORK")
+        icon:SetAllPoints(visual)
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        local time = visual:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        time:SetPoint("TOP", visual, "TOP", 0, -2)
+        local count = visual:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        count:SetPoint("BOTTOMRIGHT", visual, "BOTTOMRIGHT", -2, 2)
+        local charges = visual:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        charges:SetPoint("BOTTOMLEFT", visual, "BOTTOMLEFT", 2, 2)
+        -- A red mark when a click is set to something the bags do not hold.
+        local missing = visual:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        missing:SetPoint("LEFT", visual, "LEFT", 2, 0)
+
+        local name = "RogueHelperPoison" .. (hand.key == "main" and "Main" or "Off")
+        local button = CreateFrame("Button", name, holder, "SecureActionButtonTemplate")
+        button:SetFrameLevel(visual:GetFrameLevel() + 2)
+        -- Key down or key up, whichever the game is set to act on.
+        button:RegisterForClicks("AnyDown", "AnyUp")
+        button.hand = hand
+        button:SetScript("OnEnter", Tooltip)
+        button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+        hands[hand.key] = {
+            button = button, visual = visual, icon = icon, time = time, count = count, charges = charges,
+            missing = missing,
+            texts = {}, -- [way key] = the macro text now on the button
+        }
+    end
+
+    -- The time on the weapons runs down by itself.
+    ticker = CreateFrame("Frame", nil, UIParent)
+    local waited = 0
+    ticker:SetScript("OnUpdate", function(_, elapsed)
+        waited = waited + elapsed
+        if waited < 1 then return end
+        waited = 0
+        if ns.db.poisons.shown then pcall(Paint) end
+    end)
+end
+
+---------------------------------------------------------------------------
+-- For the settings window and /rh status
+---------------------------------------------------------------------------
+-- One hand in words: what the button will put on, and what is on now.
+function Poisons.Describe(hand)
+    local lines = {}
+    local kind = Poisons.Choice(hand)
+    local item = found[kind]
+    if not HasWeapon(hand) then
+        lines[1] = "No weapon in this hand."
+        return lines
+    end
+    if kind == "none" then
+        lines[1] = "Nothing chosen for this hand (/rh poisons)."
+    elseif item then
+        lines[1] = "A click puts " .. item.name .. " on the weapon (" .. item.count .. " in the bags)."
+    else
+        lines[1] = "No " .. kindByKey[kind].label .. " in the bags."
+    end
+    -- The clicks with a key held, when they have a choice.
+    for i = 2, #Poisons.WAYS do
+        local way = Poisons.WAYS[i]
+        local other = Poisons.Choice(hand, way.key)
+        if other ~= "none" then
+            local carried = found[other]
+            lines[#lines + 1] = way.label .. ": " .. (carried and (carried.name .. " (" .. carried.count .. " in the bags).")
+                or ("no " .. kindByKey[other].label .. " in the bags."))
+        end
+    end
+    local coated, seconds, charges = Poisons.Coating(hand)
+    if coated == nil then
+        lines[#lines + 1] = "The game does not tell what is on the weapon now."
+    elseif not coated then
+        lines[#lines + 1] = "Nothing is on the weapon now."
+    else
+        local text = "On the weapon now: " .. (seconds and Minutes(seconds) .. " left" or "something")
+        if charges > 0 then text = text .. ", " .. charges .. " charges" end
+        lines[#lines + 1] = text .. "."
+    end
+    return lines
+end
+
+-- What the clicks of a hand are set to and do not find in the bags: a list
+-- of { way, kind }, empty when nothing is missing.
+function Poisons.Missing(hand)
+    local missing = {}
+    for _, way in ipairs(Poisons.WAYS) do
+        local kind = Poisons.Choice(hand, way.key)
+        if kind ~= "none" and not found[kind] then
+            missing[#missing + 1] = { way = way, kind = kindByKey[kind] }
+        end
+    end
+    return missing
+end
+
+-- The mouseover of a weapon button: every click with its choice, so the
+-- player can recall the settings, what is missing in red, and the weapon.
+-- A list of { text, colour } with the colours white, red, grey, green and yellow.
+function Poisons.Tip(hand)
+    local lines = {}
+    if not HasWeapon(hand) then
+        lines[#lines + 1] = { text = "No weapon in this hand.", colour = "red" }
+    end
+    for _, way in ipairs(Poisons.WAYS) do
+        local kind = Poisons.Choice(hand, way.key)
+        local item = found[kind]
+        if kind == "none" then
+            lines[#lines + 1] = { text = way.label .. ": nothing", colour = "grey" }
+        elseif item then
+            lines[#lines + 1] = { text = way.label .. ": " .. item.name .. " (" .. item.count .. " in the bags)", colour = "white" }
+        else
+            lines[#lines + 1] = { text = way.label .. ": " .. kindByKey[kind].label .. " - none in the bags", colour = "red" }
+        end
+    end
+    -- What the bags hold and no click of this hand uses: a poison just made
+    -- changes nothing on the button until a click is set to it.
+    local unused = {}
+    for _, kind in ipairs(Poisons.KINDS) do
+        local item = found[kind.key]
+        local used = false
+        for _, way in ipairs(Poisons.WAYS) do
+            if Poisons.Choice(hand, way.key) == kind.key then used = true end
+        end
+        if item and not used then unused[#unused + 1] = item.name .. " (" .. item.count .. ")" end
+    end
+    if #unused > 0 then
+        lines[#lines + 1] = { text = "In the bags, on no click of this hand: " .. table.concat(unused, ", "), colour = "yellow" }
+    end
+    if HasWeapon(hand) then
+        local coated, seconds, charges = Poisons.Coating(hand)
+        if coated == nil then
+            lines[#lines + 1] = { text = "The game does not tell what is on the weapon now.", colour = "grey" }
+        elseif not coated then
+            lines[#lines + 1] = { text = "On the weapon now: nothing", colour = "red" }
+        else
+            local text = "On the weapon now: " .. (seconds and Minutes(seconds) .. " left" or "something")
+            if charges > 0 then text = text .. ", " .. charges .. " charges" end
+            lines[#lines + 1] = { text = text, colour = "green" }
+        end
+    end
+    lines[#lines + 1] = { text = "/rh poisons changes the choices.", colour = "grey" }
+    return lines
+end
+
+-- True while a change to the buttons waits for the end of the fight.
+function Poisons.Waiting() return dirty end
+
+function Poisons.ResetPosition()
+    local db = ns.db.poisons
+    db.point, db.relPoint, db.x, db.y = "CENTER", "CENTER", ns.MIDDLE.poisons[1], ns.MIDDLE.poisons[2]
+    ns.Fire("SETTINGS")
+end
+
+-- The look of the buttons (ns.Look). Only textures and texts of plain frames:
+-- it may run in combat.
+local function Dress()
+    local look = ns.Look()
+    for _, hand in ipairs(Poisons.HANDS) do
+        local parts = hands[hand.key]
+        ns.StyleEdge(parts.visual, look)
+        ns.StyleText(parts.time, look, "GameFontHighlightSmall", 12)
+        ns.StyleText(parts.count, look, "GameFontHighlightSmall", 12)
+        ns.StyleText(parts.charges, look, "GameFontNormalSmall", 12)
+        ns.StyleText(parts.missing, look, "GameFontNormalLarge", 18)
+    end
+    ns.StyleText(handle.text, look, "GameFontNormalSmall", 11)
+end
+
+function Poisons.Update()
+    if not holder then return end
+    Arrange()
+    Dress()
+    Paint()
+end
+
+-- Looks into the bags again, now. The game's bag events are the usual way;
+-- this is for the moments the player looks (the mouse over a button, the
+-- Poisons tab), so that a missed event cannot leave an old count standing.
+-- Returns true when the bags hold something else than before.
+function Poisons.Rescan()
+    if not holder then return false end
+    local changed = Scan()
+    if changed then Poisons.Update() end
+    return changed
+end
+
+---------------------------------------------------------------------------
+-- Start-up
+---------------------------------------------------------------------------
+ns.On("START", function()
+    -- The frames are made out of combat. After a /reload in a fight they come
+    -- when the fight is over.
+    local function Begin()
+        if holder or InCombatLockdown() then return end
+        Scan()
+        CreateButtons()
+        Poisons.Update()
+        ns.Fire("POISONS")
+    end
+    Begin()
+
+    local function BagsChanged()
+        ns.Soon("poisons", 0.2, function()
+            if not holder then return end
+            local changed = Scan()
+            Poisons.Update()
+            if changed then ns.Fire("POISONS") end
+        end)
+    end
+    -- Both events: the first comes once after a change, the second for each bag.
+    -- A made or bought item must not wait for a /reload; the short wait in
+    -- BagsChanged makes one look of however many events come.
+    ns.OnEvent("BAG_UPDATE_DELAYED", BagsChanged)
+    ns.OnEvent("BAG_UPDATE", BagsChanged)
+    -- An item the game did not know by name yet (just made, just logged in).
+    ns.OnEvent("GET_ITEM_INFO_RECEIVED", BagsChanged)
+    -- A poison went on or ran out, or another weapon is in the hand.
+    ns.OnEvent("UNIT_INVENTORY_CHANGED", function(_, unit)
+        if ns.Plain(unit) ~= "player" then return end
+        ns.Soon("coating", 0.2, function()
+            Poisons.Update()
+            ns.Fire("POISONS")
+        end)
+    end)
+    ns.OnEvent("PLAYER_REGEN_ENABLED", function()
+        if not holder then
+            Begin()
+        elseif dirty then
+            Poisons.Update()
+            ns.Fire("POISONS")
+        end
+    end)
+    ns.On("WEAPONS", Poisons.Update)
+    ns.On("SETTINGS", Poisons.Update)
+end)

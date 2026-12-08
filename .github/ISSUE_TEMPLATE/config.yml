@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: How it works and how to test it in game
+    url: https://github.com/boudou/roguehelper#readme
+    about: Commands, the rotation it shows, macros, bars and keys. Check here first.
+  - name: Report a security vulnerability
+    url: https://github.com/boudou/roguehelper/security/advisories/new
+    about: Please report vulnerabilities privately, not in a public issue.

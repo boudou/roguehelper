@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: Rogue Helper
+## Notes: Shows and highlights your next rogue ability, from your active talents, combo points, energy and target health. /rh for settings and macros.
+## Version: 0.6.5
+## SavedVariables: RogueHelperDB, RogueProbeDB
+## IconTexture: Interface\Icons\Ability_Rogue_Eviscerate
+## AddonCompartmentFunc: RogueHelper_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: RogueHelper_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: RogueHelper_OnAddonCompartmentLeave
+
+Core.lua
+Talents.lua
+Engine.lua
+Tracker.lua
+Rotations.lua
+Display.lua
+Macros.lua
+Layout.lua
+Poisons.lua
+Options.lua
+Probe.lua

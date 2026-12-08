@@ -1,0 +1,83 @@
+# Changelog
+
+Notable changes to Rogue Helper. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.6.5] - 2026-12-08
+
+The first version in this repository. Everything before it was built in December 2026 and is summed up under "Earlier versions".
+
+### Added
+
+- The settings window takes the look chosen on the Display tab: flat and dark in "Modern", with the EllesmereUI addon's font and accent colour in "Like EllesmereUI". "Classic" is the window as the game draws it.
+- `/rh look`, `/rh look classic`, `/rh look modern` and `/rh look ellesmere` choose the look without the settings window.
+- A fault while drawing a look is said once in chat, shown by `/rh status`, and leaves the window usable.
+
+## Earlier versions
+
+### 0.6.4
+
+- The Modern and EllesmereUI looks are plainly different from Classic: a light or accent-coloured line inside a dark rim, bigger text, lines a whole number of screen pixels wide.
+- The status line `look:` on the Display tab and in `/rh status`.
+
+### 0.6.3
+
+- A choice of look for the icon and the weapon buttons: Classic, Modern, Like EllesmereUI.
+- The mouseover of a weapon button names what you carry that no click of that hand uses.
+- The bags are counted on more occasions.
+
+### 0.6.2
+
+- A mouseover on each weapon button: the three clicks with their choice and count, then what is on the weapon. A red "!" when a click is set to something the bags lack.
+- The probe logs every click on a weapon button.
+
+### 0.6.1
+
+- The icon and the weapon buttons start in the middle of the screen; `/rh middle` puts them back there.
+- Each weapon button has a choice for a click, Shift + click and Ctrl + click, so a poison and a stone can go on one weapon.
+
+### 0.6.0
+
+- Two buttons, one for each weapon hand, that put the chosen poison or sharpening stone from the bags on that weapon at your click; the Poisons tab and `/rh poisons`.
+- A switch for the rules by the time a target has left, and a fight clock under the icon.
+- The Macros tab no longer says "differs" for a macro the game gave back with a line end after its last line.
+
+### 0.5.2
+
+- In a target's last seconds Shank comes before Eviscerate, as in the simulator.
+- `tools/sim-replay.js` replays a log exported from the simulator through the helper's list.
+
+### 0.5.1
+
+- A timer for Garrote, Rupture, Expose Armor or the Ghostly Strike buff is dropped when the combo points show that the strike missed.
+- A target that goes away in a fight counts as a kill, so fights in a party are learned.
+
+### 0.5.0
+
+- An old `RH ...` macro with the wanted text is renamed, not made again.
+- One line in chat after a spec switch, `/rh check`, and the same line in the minimap tooltip.
+- "Mine" on a line of the Bars and keys tab keeps what that button holds.
+- The ticks of the Bars and keys tab are kept for each talent set; settings that mean the same on every build are stored once.
+
+### 0.4.1
+
+- A macro whose text depends on the talents carries the difference in its name (`RH Hemorrhage`, `RH Sinister`, `RH Garrote+`), so one spec no longer rewrites the other's macro.
+
+### 0.4.0
+
+- Rules for a target that will die soon: no bleeds and no Death Mark when they cannot pay, Eviscerate from fewer points. The length of a fight is learned per group size and kind of target; `/rh fights`.
+- Blade Flurry and Adrenaline Rush are out of the rotation unless ticked.
+
+### 0.3.0
+
+- The "Bars and keys" tab: a proposal for action buttons and keys, applied at a press, with a record to put the old state back.
+
+### 0.1.0 to 0.2.x
+
+- One icon for the next ability and a gold border on its action button, from the active talents, combo points, energy and target health, also where the game hides those values in combat.
+- The settings window with a minimap button, the macro writer, `/rprobe`.
+- `RH Ghostly` as a cast sequence; Preparation as its own setting.
+
+[Unreleased]: https://github.com/boudou/roguehelper/compare/v0.6.5...HEAD
+[0.6.5]: https://github.com/boudou/roguehelper/releases/tag/v0.6.5

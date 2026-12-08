@@ -1,0 +1,56 @@
+name: Release
+
+# Push a tag like v0.6.5 to pack the addon folder into a zip.
+# It is attached to a draft release; review it and press Publish on GitHub.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tools/package-lock.json
+      - run: npm ci
+        working-directory: tools
+      - run: npm run all
+        working-directory: tools
+      - name: Read the version
+        id: version
+        run: |
+          version=$(grep -m1 '^## Version:' RogueHelper/RogueHelper.toc | sed 's/^## Version:[[:space:]]*//' | tr -d '\r')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      # The tag must match the version in the TOC and in Core.lua
+      - name: Check version
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          test "v$VERSION" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME does not match version $VERSION"; exit 1; }
+          grep -q "ns.VERSION = \"$VERSION\"" RogueHelper/Core.lua || { echo "Core.lua does not say version $VERSION"; exit 1; }
+      # The zip holds the folder RogueHelper/, ready for Interface/AddOns
+      - name: Pack
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: zip -r "RogueHelper-$VERSION.zip" RogueHelper
+      - name: Draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "RogueHelper-$VERSION.zip" --draft --title "Rogue Helper $VERSION" --notes "See [CHANGELOG.md](CHANGELOG.md) for what changed. Unpack the zip into \`Interface/AddOns\` of the game folder."
+      - uses: actions/upload-artifact@v7
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        with:
+          name: RogueHelper-${{ steps.version.outputs.version }}
+          path: RogueHelper-${{ steps.version.outputs.version }}.zip
