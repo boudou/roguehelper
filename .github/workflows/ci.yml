@@ -22,12 +22,14 @@ jobs:
         working-directory: tools
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: tools/package-lock.json
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       # Lua 5.1 syntax, the TOC and the forbidden patterns
       - run: npm run check
       # Every test against the model of the game
