@@ -33,9 +33,17 @@ does not let an addon cast spells.
 - Two buttons, one for each weapon: a click puts the chosen poison or sharpening stone from
   your bags on that weapon.
 
-Version 0.6.5. Made for Subtlety with Death Mark first. Combat swords has been played for a
+Version 0.6.6. Made for Subtlety with Death Mark first. Combat swords has been played for a
 few fights; Assassination, Combat daggers and plain Hemorrhage have rules too but have not
 been played with it.
+
+**Thank you, WoWSims.** The rotation rules follow the rogue priority list of
+[WoWSims Forever](https://github.com/wowsims/forever), the open simulator for this game
+([try it in the browser](https://www.wowsims.com/forever/rogue/dps/)). Its authors worked
+out how every ability and talent behaves and wrote it down where everyone can read it.
+The helper is checked against a fight of each of the simulator's rogue presets
+(see [Status](#status)). Where the helper is right, it is their work; where it is wrong,
+it is ours.
 
 ## Install
 
@@ -95,12 +103,22 @@ First rule that fits wins. This is what `/rh list` prints with the default setti
 8. **Rupture** - when it is not on the target, at 4+ points.
 9. **Ghostly Strike** - under 5 points, when Garrote has 4 seconds or less left.
 10. **Hemorrhage** - under 5 points; saved up when Garrote is about to need Ghostly Strike.
-11. Two "wait" rules: hold energy when Ghostly Strike is next, and wait for Death Mark at
-    5 points with nothing else ready.
+11. A "wait" rule: hold energy when Ghostly Strike is next.
+12. **Hemorrhage** - at 5 points with nothing else ready and 75 or more energy, so the
+    energy does not run over.
+13. A "wait" rule: wait for Death Mark at 5 points with nothing else ready.
 
-Every number here is a setting on the Rotation tab. Two rules are off until you tick them:
-**Preparation** (when the cooldowns it resets are all spent, at 85 or less energy; it sits
-between rules 4 and 5) and **Vanish to Garrote again**.
+With the talent Improved Slice and Dice there is one more rule, between 8 and 9:
+**Slice and Dice** when it is not up, from 1 point. Without the talent it is off on this
+build (the simulator does the same) and can be ticked.
+
+Every number here is a setting on the Rotation tab. Three rules are off until you tick
+them, because when to spend a cooldown is your call:
+**Preparation** (when Ghostly Strike, Premeditation, Shank and the other cooldowns it
+resets are all spent, Rupture is on the target, and energy is at 75 or less; it sits
+between rules 4 and 5), **Vanish to Garrote again**, and **Premeditation also in a
+fight** (at 3 or fewer points, between rules 5 and 6; the simulator does it, in the game
+it has not been tried yet).
 
 ### A target that will die soon
 
@@ -130,7 +148,7 @@ percents in the list above.
   first attack counts as a short fight, so in a group the learned numbers lean short.
 
 The same idea on the other builds: Combat stops Slice and Dice in the last 9 seconds and
-spends from 2 points in the last 6; Assassination stops Slice and Dice in the last 14.
+spends from 3 points in the last 6; Assassination stops Slice and Dice in the last 14.
 
 **The switch.** "Rules by the time the target has left" on the Rotation tab (a blue line:
 it counts for every build) switches all of this on or off. Off, the list is the same from
@@ -174,7 +192,8 @@ own back without the window; a fault is said once in chat and the window still o
 The helper does not ask for them: when to use them is your call (more than one target, a
 burst). Tick "Blade Flurry" or "Adrenaline Rush" on the Rotation tab to have them in the
 list. Their buttons are still in the Bars and keys proposal. Cold Blood before Eviscerate
-has its own tick and is on.
+has its own tick and is on. Every cooldown has a tick of its own: Blade Flurry,
+Adrenaline Rush, Vanish, Preparation, Cold Blood, Premeditation.
 
 ## Macros
 
@@ -362,7 +381,8 @@ What has not been seen in game yet is listed, version by version, in
 ```
 cd tools
 npm install      # once
-npm run all      # syntax check and 86 tests, one to two minutes
+npm run all      # syntax check and 87 tests, one to two minutes
+npm run sims     # every simulator log in logs/ against the helper's list
 ```
 
 There is no Lua interpreter to install: the checks run in Node.js (22 or newer).
@@ -379,7 +399,7 @@ There is no Lua interpreter to install: the checks run in Node.js (22 or newer).
 
 ## Status
 
-- **Checked offline:** every file parses, and 86 tests pass against a model of the game.
+- **Checked offline:** every file parses, and 87 tests pass against a model of the game.
   They cover the rotation for six builds, hidden ("secret") values, the timers, the fight
   lengths, the borders, the macros, the settings window, filling and restoring bars and
   keys, and the poison buttons.
@@ -398,10 +418,27 @@ There is no Lua interpreter to install: the checks run in Node.js (22 or newer).
     count that as a difference.
   - The weapon buttons appear, keep their place and their choices, and count the bags.
   - The settings window takes the Modern and EllesmereUI looks.
-- **Checked against the simulator:** a log of a Combat fight exported from the WoWSims
-  page (`logs/wowsims-log.csv`) was replayed through the helper's list with
-  `node sim-replay.js ../logs/wowsims-log.csv` in `tools/`. Of 118 casts the helper shows
-  the same ability at 115. The Death Mark build has not been replayed yet.
+- **Checked against the simulator:** one fight of three minutes for each preset of the
+  [WoWSims Forever](https://www.wowsims.com/forever/rogue/dps/) rogue page is in `logs/`.
+  `npm run sims` in `tools/` gives every press of a log to the helper's list and counts
+  where the first rule that fits is the same ability. The second column has every
+  optional cooldown ticked (Blade Flurry, Adrenaline Rush, Vanish, Preparation,
+  Premeditation in a fight):
+
+  | Simulator preset | Helper's build | Defaults | Cooldowns ticked |
+  | --- | --- | --- | --- |
+  | Subtlety Death Mark (with Slice and Dice) | Subtlety - Death Mark | 107 of 114 | 110 of 114 |
+  | Death Mark no Slice | Subtlety - Death Mark | 100 of 109 | 103 of 109 |
+  | Hemo Seal Fate | Hemorrhage - Seal Fate | 112 of 119 | 113 of 119 |
+  | Combat SS | Combat - Sinister Strike | 112 of 115 | 113 of 115 |
+  | Combat Venom | Combat - Sinister Strike | 106 of 108 | 107 of 108 |
+  | Combat BS | Combat - Daggers | 89 of 93 | 90 of 93 |
+  | Asn Muti | Assassination - Mutilate | 99 of 104 | 99 of 104 |
+
+  What is left is known and listed in [docs/REFERENCES.md](docs/REFERENCES.md),
+  section 3: the cooldowns the helper leaves to you, the rules for a target's last
+  seconds (the simulator has none for bleeds), and presses the simulator had queued
+  before something changed.
 - **Not seen in game yet:** see [docs/TESTING.md](docs/TESTING.md). In short: a logged
   click on a weapon button, the rename of an old macro, the two "Put ... back" buttons,
   Riposte itself from `RH Riposte`, and whether the icon changes at the right moment

@@ -440,7 +440,9 @@ end
 local function RequirementsMet(name)
     local forced = M.usable[name]
     if forced ~= nil then return forced end
-    if name == "Cheap Shot" or name == "Ambush" or name == "Premeditation" then return M.stealthed end
+    if name == "Cheap Shot" or name == "Ambush" then return M.stealthed end
+    -- The game calls Premeditation usable in a fight out of stealth too (probe of 2026-12-06).
+    if name == "Premeditation" then return M.stealthed or M.inCombat end
     if name == "Garrote" then return M.stealthed or M.ghostlyBuff end
     if name == "Riposte" then return M.riposteProc end
     return true

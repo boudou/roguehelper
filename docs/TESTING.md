@@ -7,6 +7,23 @@ what you saw is welcome, also when it simply worked.
 How to record what the game does: see "Testing in game" in the README (`/rprobe`, then
 `/reload`).
 
+## 0.6.6
+
+The rules below come from the simulator's list and logs; none was seen in game
+(`/reload` is enough).
+
+1. "Premeditation ... also in a fight" on the Rotation tab. The game says Premeditation
+   can be cast in a fight out of stealth; nobody has pressed it there yet. Tick it, fight,
+   and press Premeditation when the icon shows it at 3 or fewer points. Does it cast and
+   give its points? If not, untick it and please report it.
+2. At 5 points with Death Mark (or Rupture) not ready and 75 or more energy the icon must
+   show Hemorrhage, not "wait".
+3. A Death Mark build with the talent Improved Slice and Dice: the list (`/rh list`) has
+   Slice and Dice below Rupture. Without the talent it has none.
+4. Preparation ticked: the icon shows it only when Ghostly Strike, Premeditation and Shank
+   are on cooldown, Rupture is on the target and energy is at 75 or less.
+5. Combat: in a target's last seconds Eviscerate comes from 3 points, not 2.
+
 ## 0.6.5
 
 To try (`/reload` is enough):

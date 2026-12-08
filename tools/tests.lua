@@ -439,7 +439,7 @@ test("rotation: the Death Mark build", function()
     eq(rotation.builder, "hemorrhage", "builder")
     eq(rotation.opener, "garrote", "opener")
     eq(Spells(rotation), "premeditation garrote garrote shank eviscerate deathMark eviscerate rupture "
-        .. "ghostlyStrike hemorrhage ghostlyStrike* deathMark*", "priority list")
+        .. "ghostlyStrike hemorrhage ghostlyStrike* hemorrhage deathMark*", "priority list")
     eq(rotation.values.useEviscerate, false, "Eviscerate off by default")
     eq(rotation.values.useSliceAndDice, false, "Slice and Dice off by default")
     eq(rotation.values.useRupture, true, "Rupture on by default")
@@ -493,6 +493,9 @@ test("rotation: what the Death Mark build shows, checked by hand", function()
     Shows("hemorrhage", false, "builder")
     M.combo = 5
     Shows("deathMark", true, "5 points, Death Mark on cooldown, Rupture up: wait")
+    M.energy = 75
+    Shows("hemorrhage", false, "the same with 75 energy: Hemorrhage, or the energy runs over")
+    M.energy = 60
     M.combo, M.target.health = 3, 100
     Shows("eviscerate", false, "a target with a few seconds left, at 3 points")
     M.target.classification = "worldboss"
@@ -627,10 +630,11 @@ test("rotation: a target that will die soon", function()
     Shows("rupture", "hidden values, more than 10 seconds")
     NoErrors(ns)
 
-    -- Combat spends from 2 points in the last 6 seconds and stops Slice and Dice in the last 9.
+    -- Combat spends from 3 points in the last 6 seconds, like every build, and stops Slice and
+    -- Dice in the last 9.
     ns = Start("combatSwords")
     local rotation = ns.Rotations.Build()
-    eq(rotation.values.finishPoints, 2, "combat: points")
+    eq(rotation.values.finishPoints, 3, "combat: points")
     eq(Thresholds(), "24 36", "combat: 6 and 9 seconds of 25")
     Fight()
     Cast("Sinister Strike")
@@ -639,7 +643,9 @@ test("rotation: a target that will die soon", function()
     M.target.health = 370
     Shows("sliceAndDice", "combat, more than 9 seconds")
     M.target.health = 230
-    Shows("eviscerate", "combat, the last 6 seconds at 2 points")
+    Shows("sinisterStrike", "combat, the last 6 seconds at 2 points: one more point")
+    M.combo = 3
+    Shows("eviscerate", "combat, the last 6 seconds at 3 points")
     eq(Start("mutilate").Rotations.Build().values.sliceSeconds, 14, "assassination: Slice and Dice needs 14 seconds")
     NoErrors(ns)
 end)
@@ -815,6 +821,111 @@ test("rotation: the other builds", function()
     NoErrors(ns)
 end)
 
+-- Rules read from the simulator's list and its logs (docs/REFERENCES.md, section 3).
+test("rotation: what the simulator's presets do", function()
+    local ns = Start()
+    local function Shows(spell, wait, context)
+        Tick()
+        local entry = CheckDisplay(ns, context)
+        eq(entry.spell, spell, context)
+        eq(entry.wait == true, wait == true, context .. " (wait)")
+    end
+    local function HasRow(key)
+        local rows = ns.Rotations.Build().rows
+        for i = 1, #rows do
+            if rows[i].key == key then return true end
+        end
+        return false
+    end
+
+    -- Slice and Dice on a Death Mark build goes with its talent.
+    eq(ns.Rotations.Build().values.useSliceAndDice, false, "Death Mark without Improved Slice and Dice")
+    ns = Start("deathMark", function()
+        Talents({ malice = 5, opportunity = 5, premeditation = 1, serratedBlades = 3, ghostlyStrike = 1,
+            preparation = 1, hemorrhage = 1, bootKnife = 2, deathMark = 1, improvedSliceAndDice = 3 })
+    end)
+    local rotation = ns.Rotations.Build()
+    eq(rotation.key, "subDeathMark", "still the Death Mark build")
+    eq(rotation.values.useSliceAndDice, true, "Death Mark with Improved Slice and Dice")
+    ok(string.find(Spells(rotation), " rupture sliceAndDice ghostlyStrike ", 1, true),
+        "below Rupture, as in the simulator's list: " .. Spells(rotation))
+    Fight()
+    Cast("Garrote")
+    Cast("Shank", 10)
+    M.combo, M.energy = 2, 60
+    Shows("sliceAndDice", false, "Slice and Dice at 2 points when it is not up")
+    M.combo = 4
+    Shows("deathMark", false, "Death Mark comes first at 4 points")
+    M.combo = 2
+    Cast("Slice and Dice")
+    M.combo = 2
+    Shows("hemorrhage", false, "Slice and Dice is up: builder")
+    ns.Rotations.Set("useSliceAndDice", false)
+    ok(not string.find(Spells(ns.Rotations.Build()), "sliceAndDice", 1, true), "and it can be unticked")
+    NoErrors(ns)
+
+    -- Premeditation in a fight: only with a switch of its own, off until ticked.
+    ns = Start()
+    eq(ns.Rotations.Build().values.premeditationInCombat, false, "off by default")
+    ok(HasRow("premeditationInCombat"), "a line on the Rotation tab")
+    Fight()
+    Cast("Garrote")
+    M.combo, M.energy = 2, 100
+    Shows("hemorrhage", false, "in a fight, the switch off: no Premeditation although the game calls it usable")
+    ns.Rotations.Set("premeditationInCombat", true)
+    eq(ns.db.shared.premeditationInCombat, true, "stored once for every build")
+    Shows("premeditation", false, "in a fight, the switch on")
+    ok(string.find(Spells(ns.Rotations.Build()), " shank eviscerate premeditation deathMark ", 1, true),
+        "below Shank, above the finishers: " .. Spells(ns.Rotations.Build()))
+    M.combo = 4
+    Shows("deathMark", false, "not above 3 points")
+    M.combo = 2
+    Cast("Premeditation", 120)
+    M.combo = 2
+    Shows("hemorrhage", false, "on cooldown")
+    ns.Rotations.Set("usePremeditation", false)
+    ok(not string.find(Spells(ns.Rotations.Build()), "premeditation", 1, true), "Premeditation off: no rule at all")
+    ok(not HasRow("premeditationInCombat"), "and no line for the fight")
+    NoErrors(ns)
+
+    -- Preparation: when Ghostly Strike, Premeditation and Shank are spent, Rupture is on the
+    -- target and energy is at 75 or less. A Vanish that is ready does not hold it back.
+    ns = Start()
+    ns.Rotations.Set("usePreparation", true)
+    ns.Rotations.Set("useVanish", true)
+    M.stealthed = true
+    M.Fire("UPDATE_STEALTH")
+    Cast("Premeditation", 120)
+    Cast("Garrote")
+    M.stealthed = false
+    M.Fire("UPDATE_STEALTH")
+    Fight()
+    M.combo = 4
+    Tick()
+    Cast("Death Mark", 10)
+    Cast("Ghostly Strike", 20)
+    M.combo, M.energy = 2, 60
+    Shows("shank", false, "Shank is ready: it comes before Preparation")
+    Cast("Shank", 10)
+    M.combo, M.energy = 2, 60
+    Shows("hemorrhage", false, "no Rupture on the target yet: no Preparation")
+    M.combo = 4
+    Shows("rupture", false, "Rupture")
+    Cast("Rupture")
+    M.combo, M.energy = 2, 76
+    Shows("hemorrhage", false, "76 energy: too much for Preparation")
+    M.energy = 75
+    Shows("preparation", false, "everything spent, Rupture up, 75 energy, Vanish still ready")
+    NoErrors(ns)
+
+    -- At 5 points with the finisher not ready, Hemorrhage from 75 energy.
+    ns = Start("hemoSealFate")
+    ok(string.find(Spells(ns.Rotations.Build()), " ghostlyStrike* hemorrhage rupture*", 1, true),
+        "Hemorrhage before the wait: " .. Spells(ns.Rotations.Build()))
+    ns = Start("combatSwords")
+    ok(string.find(Spells(ns.Rotations.Build()), " sinisterStrike eviscerate*", 1, true), "only with Hemorrhage")
+end)
+
 test("rotation: a setting is kept per build and only when it differs from the default", function()
     local ns = Start()
     ns.Rotations.Build()
@@ -836,7 +947,7 @@ test("rotation: a setting is kept per build and only when it differs from the de
     ns.Rotations.Set("usePreparation", true)
     ok(string.find(Spells(ns.Rotations.Build()), " preparation shank ", 1, true), "Preparation added, before Shank")
     local energyBreaks = " " .. table.concat(ns.Rotations.Build().breaks.energy, " ") .. " "
-    ok(string.find(energyBreaks, " 85.5 ", 1, true), "its energy threshold, got" .. energyBreaks)
+    ok(string.find(energyBreaks, " 75.5 ", 1, true), "its energy threshold, got" .. energyBreaks)
     -- Preparation means the same on every build: it is stored once, not with the build.
     eq(ns.db.shared.usePreparation, true, "stored in the shared place")
     eq(ns.db.settings.subDeathMark.usePreparation, nil, "and not with the build")
