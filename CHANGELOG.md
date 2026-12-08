@@ -4,6 +4,10 @@ Notable changes to Rogue Helper. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Changed
+
+- The README shows the latest release, the download count and the state of the builds, and links to the wiki.
+
 ## [0.6.5] - 2026-12-08
 
 The first version in this repository. Everything before it was built in December 2026 and is summed up under "Earlier versions".
