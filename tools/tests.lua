@@ -2319,6 +2319,7 @@ test("layout: every build gets a list the game can hold", function()
         for _, macro in ipairs(ns.Macros.List()) do macros[macro.name] = true end
         local list = ns.Layout.List()
         ok(#list >= 10, build .. ": only " .. #list .. " lines")
+        ok(#list <= 24, build .. ": " .. #list .. " lines, the Bars tab has room for 24 above the game's setting")
         for _, row in ipairs(list) do
             ok(not ids[row.id] and not slots[row.slot], build .. ": " .. row.id .. " listed twice")
             ids[row.id], slots[row.slot] = true, true
@@ -2690,7 +2691,7 @@ test("layout: spells the game puts on free buttons are named as the game's work"
     eq(first, 1, "the first free button")
     eq(second, 2, "then the next")
     M.Advance(3)
-    eq(Printed("the game, not this addon, put 2 spells on free buttons (action slots 1, 2). To stop that, type: /console AutoPushSpellToActionBar 0"), 1,
+    eq(Printed("the game, not this addon, put 2 spells on free buttons (action slots 1, 2). To stop that, untick \"The game puts new spells on free buttons\" on the Bars and keys tab (/rh bars), or type /console AutoPushSpellToActionBar 0"), 1,
         "said once after the switch")
     eq(M.actions[1][2], M.SpellID("Riposte"), "the addon took nothing off")
     eq(Layout.PushLine(), nil, "and not said twice")
@@ -2899,6 +2900,70 @@ test("layout: hidden values change nothing wrongly", function()
     NoErrors(ns)
 end)
 
+test("options: the tick for the game's setting that fills free buttons", function()
+    local ns = Start()
+    local Layout = ns.Layout
+    SwitchTo("combatSwords")
+    M.Advance(3)
+    eq(M.cvars.AutoPushSpellToActionBar, "1", "the addon leaves the game's setting alone by itself")
+    SlashCmdList.ROGUEHELPER("bars")
+    local function Tick()
+        for _, widget in ipairs(Widgets("CheckButton")) do
+            if widget.setting == "AutoPushSpellToActionBar" then return widget end
+        end
+        error("no tick for the game's setting", 2)
+    end
+    ok(TextShown("The game puts new spells on free buttons"), "the line")
+    eq(Tick():GetChecked(), true, "ticked: the game's setting is on")
+    ok(Tick():IsEnabled(), "can be clicked")
+
+    Tick():Click()
+    eq(M.cvars.AutoPushSpellToActionBar, "0", "unticked: the game's setting is off")
+    eq(Tick():GetChecked(), false, "and the tick shows it")
+    ok(TextShown("now off"), "the line says so")
+    eq(M.Push("Riposte"), nil, "the game places nothing any more")
+    ok(string.find(Layout.PushStatus(), "is off", 1, true), "/rh status agrees")
+    Tick():Click()
+    eq(M.cvars.AutoPushSpellToActionBar, "1", "ticked again")
+    eq(Tick():GetChecked(), true, "shown")
+
+    -- The tick follows the game when the setting is changed with /console.
+    M.cvars.AutoPushSpellToActionBar = "0"
+    ns.Fire("LAYOUT")
+    M.Advance(1)
+    eq(Tick():GetChecked(), false, "follows the game")
+    M.cvars.AutoPushSpellToActionBar = "1"
+    ns.Fire("LAYOUT")
+    M.Advance(1)
+    eq(Tick():GetChecked(), true, "and back")
+
+    -- A game that does not take the change: the tick shows what the game says.
+    M.cvarsLocked = true
+    Tick():Click()
+    eq(M.cvars.AutoPushSpellToActionBar, "1", "not changed")
+    eq(Tick():GetChecked(), true, "the tick is back")
+    eq(Printed("the game did not take the change. Type /console AutoPushSpellToActionBar 0"), 1, "said, with the command")
+    M.cvarsLocked = false
+
+    -- Not in a fight.
+    M.inCombat = true
+    M.Fire("PLAYER_REGEN_DISABLED")
+    local done, why = Layout.SetAutoPush(false)
+    eq(done, false, "refused in combat")
+    ok(string.find(why, "in combat", 1, true), "with the reason")
+    eq(M.cvars.AutoPushSpellToActionBar, "1", "untouched in combat")
+    M.inCombat = false
+    M.Fire("PLAYER_REGEN_ENABLED")
+
+    -- A game that does not know the setting: nothing to click.
+    M.cvars.AutoPushSpellToActionBar = nil
+    ns.Fire("LAYOUT")
+    M.Advance(1)
+    ok(not Tick():IsEnabled(), "greyed when the game does not tell")
+    ok(TextShown("the game does not tell this setting"), "and said")
+    NoErrors(ns)
+end)
+
 test("options: the bars and keys tab", function()
     local ns = Start()
     SlashCmdList.ROGUEHELPER("bars")
@@ -2907,7 +2972,7 @@ test("options: the bars and keys tab", function()
     ok(TextShown("RH Ghostly (new macro)"), "a proposed macro")
     ok(TextShown("Reply to whisper"), "what a key does now")
     ok(TextShown("23 button(s) and 9 key(s) differ"), "status line")
-    eq(#Widgets("CheckButton"), 46, "a tick and a \"mine\" tick per line")
+    eq(#Widgets("CheckButton"), 47, "a tick and a \"mine\" tick per line, and the game's setting")
     ok(TextShown("Mine"), "the column of the mine ticks")
     ok(not ButtonNamed("Put the bars back"):IsEnabled(), "nothing to put back yet")
 

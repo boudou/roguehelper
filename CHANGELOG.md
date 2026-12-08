@@ -4,6 +4,19 @@ Notable changes to Rogue Helper. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.6.8] - 2026-12-08
+
+`/reload` is enough.
+
+### Added
+
+- A tick on the "Bars and keys" tab for the game's own setting that fills free buttons: "The game puts new spells on free buttons". Untick it and a switch to the other talents no longer puts their spells on the buttons you emptied. It is the game's setting (`AutoPushSpellToActionBar`), the same one `/console AutoPushSpellToActionBar 0` switches: the tick shows what the game says, and the addon changes it only at that click, never in combat and never by itself.
+
+### Changed
+
+- The line after a spec switch and `/rh status` point to that tick first, then to the command.
+- The settings window is a little taller, to make room for the new line.
+
 ## [0.6.7] - 2026-12-08
 
 `/reload` is enough.
@@ -110,7 +123,8 @@ The first version in this repository. Everything before it was built in December
 - The settings window with a minimap button, the macro writer, `/rprobe`.
 - `RH Ghostly` as a cast sequence; Preparation as its own setting.
 
-[Unreleased]: https://github.com/boudou/roguehelper/compare/v0.6.7...HEAD
+[Unreleased]: https://github.com/boudou/roguehelper/compare/v0.6.8...HEAD
+[0.6.8]: https://github.com/boudou/roguehelper/compare/v0.6.7...v0.6.8
 [0.6.7]: https://github.com/boudou/roguehelper/compare/v0.6.6...v0.6.7
 [0.6.6]: https://github.com/boudou/roguehelper/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/boudou/roguehelper/releases/tag/v0.6.5

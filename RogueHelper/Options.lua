@@ -8,7 +8,7 @@ local Poisons = ns.Poisons
 local Options = {}
 ns.Options = Options
 
-local WIDTH, HEIGHT = 700, 620
+local WIDTH, HEIGHT = 700, 648
 local LEFT, TOP = 20, -66       -- where a tab's content starts
 local ROW_HEIGHT = 26
 local MINIMAP_ICON = "Interface\\Icons\\Ability_Rogue_Eviscerate"
@@ -703,7 +703,31 @@ local function CreateLayoutPanel(panel)
         if able then button:Enable() else button:Disable() end
     end
 
+    -- The game's own setting that fills free buttons, here so that people find it.
+    -- It is the game's, not a choice of the addon: the tick shows what the game says.
+    local push = Check(panel, function(on)
+        local done, why = Layout.SetAutoPush(on)
+        if not done then ns.Say(why) end
+        refresh()
+    end)
+    push.setting = "AutoPushSpellToActionBar"
+    push:SetSize(LAYOUT_ROW + 2, LAYOUT_ROW + 2)
+    push:SetPoint("BOTTOMLEFT", LEFT - 2, 70)
+    local pushLabel = Label(panel, "GameFontHighlightSmall")
+    pushLabel:SetPoint("LEFT", push, "RIGHT", 4, 0)
+    Tip(push, Layout.PUSH_LABEL, "A setting of the game itself (AutoPushSpellToActionBar), kept by the game, not by this addon. "
+        .. "Ticked, the game puts every spell that becomes known on the first free button, and a switch to your other "
+        .. "talents makes their spells known again: buttons you emptied fill up. Unticked, they stay free; a spell "
+        .. "learned at a trainer then has to be dragged from the spellbook. The addon changes it only at this tick.")
+
     refresh = function()
+        local auto = Layout.AutoPush()
+        push:SetChecked(auto == true)
+        Able(push, auto ~= nil and not InCombatLockdown())
+        pushLabel:SetText(Layout.PUSH_LABEL .. (auto == nil and " |cff808080(the game does not tell this setting)|r"
+            or auto and " |cff808080(the game's own setting: untick it and a switch of talents no longer fills them)|r"
+            or " |cff808080(the game's own setting, now off: a switch of talents leaves free buttons free)|r"))
+
         local list = Layout.List()
         for i = 1, #list do
             local row = rows[i] or NewRow(i)

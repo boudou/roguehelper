@@ -643,8 +643,14 @@ C_UnitAuras = {
 -- M.talents[definition ID] = rank. One tree, one node per talent.
 C_ClassTalents = { GetActiveConfigID = function() return M.talentsReadable and 1 or nil end }
 -- Settings of the game (M.cvars). The game gives them as strings.
-C_CVar = { GetCVar = function(name) return M.cvars[name] end }
+-- M.cvarsLocked: the game does not take a change.
 function GetCVar(name) return M.cvars[name] end
+function SetCVar(name, value)
+    if M.cvarsLocked then return false end
+    M.cvars[name] = tostring(value)
+    return true
+end
+C_CVar = { GetCVar = GetCVar, SetCVar = SetCVar }
 -- What the game does with a spell that becomes known while its setting is on:
 -- it goes on the first free button and the game says so. Returns the slot.
 function M.Push(spell)
@@ -1041,6 +1047,7 @@ function M.Reset()
     M.actions, M.macros, M.cursor = {}, {}, nil
     M.talentGroup, M.groupActions = 1, {} -- the active talent group and the bars of the other one
     M.cvars = { AutoPushSpellToActionBar = "1" } -- the game's own settings, as strings
+    M.cvarsLocked = false
     M.renameDropsButtons = false          -- true: a renamed macro is not followed by its buttons
     M.ranks = {}                     -- [spell name] = ID of the rank the character has
     M.refuseSlots, M.refuseKeys = {}, {} -- [slot] / [key] = true: the game ignores the change

@@ -33,7 +33,7 @@ does not let an addon cast spells.
 - Two buttons, one for each weapon: a click puts the chosen poison or sharpening stone from
   your bags on that weapon.
 
-Version 0.6.7. Made for Subtlety with Death Mark first. Combat swords has been played for a
+Version 0.6.8. Made for Subtlety with Death Mark first. Combat swords has been played for a
 few fights; Assassination, Combat daggers and plain Hemorrhage have rules too but have not
 been played with it.
 
@@ -242,9 +242,10 @@ same macros. Action bars are different, each talent set has its own. So:
   The game puts every spell that becomes known on the first free button, and a spec
   switch makes the talents' spells known again. The addon says so in a second line
   (`the game, not this addon, put 4 spells on free buttons ...`). To stop the game doing
-  it, type `/console AutoPushSpellToActionBar 0` once on that character. A spell learned
-  at a trainer then no longer lands on a bar by itself: drag it from the spellbook.
-  `/rh status` tells whether the setting is on.
+  it, untick "The game puts new spells on free buttons" at the bottom of the "Bars and
+  keys" tab (`/rh bars`), or type `/console AutoPushSpellToActionBar 0`; both switch the
+  same setting of the game. A spell learned at a trainer then no longer lands on a bar by
+  itself: drag it from the spellbook. `/rh status` tells whether the setting is on.
 - Press "Fill the bars" once on each spec: it creates the macros that are missing and puts
   them on that spec's bars. Nothing of the other spec changes.
 - An old macro is renamed, not made again: when an `RH ...` macro that the active talents
@@ -285,6 +286,11 @@ button now and what that key does now.
   `/rh reset` does not clear it.
 - What a button held leaves the bar; no macro is deleted. A button holding something the
   addon could not put back (a mount, an equipment set) is left as it is.
+- **The game puts new spells on free buttons** is a setting of the game itself, shown here
+  so that you can find it. Ticked (the game's default), every spell that becomes known
+  lands on the first free button, and a spec switch makes the talents' spells known
+  again: buttons you emptied fill up. Untick it and they stay free. The addon changes
+  that setting only when you click the tick.
 
 The proposal for Subtlety with Death Mark. It keeps the places already in use: Hemorrhage,
 Shank, Eviscerate and Death Mark on 1 to 4, Slice and Dice on Q, `RH Ghostly` on E.
@@ -388,7 +394,7 @@ What has not been seen in game yet is listed, version by version, in
 ```
 cd tools
 npm install      # once
-npm run all      # syntax check and 88 tests, one to two minutes
+npm run all      # syntax check and 89 tests, one to two minutes
 npm run sims     # every simulator log in logs/ against the helper's list
 ```
 
@@ -406,7 +412,7 @@ There is no Lua interpreter to install: the checks run in Node.js (22 or newer).
 
 ## Status
 
-- **Checked offline:** every file parses, and 88 tests pass against a model of the game.
+- **Checked offline:** every file parses, and 89 tests pass against a model of the game.
   They cover the rotation for six builds, hidden ("secret") values, the timers, the fight
   lengths, the borders, the macros, the settings window, filling and restoring bars and
   keys, and the poison buttons.

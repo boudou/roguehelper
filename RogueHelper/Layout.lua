@@ -440,10 +440,12 @@ end
 -- The game puts a spell that becomes known on the first free button (its
 -- setting AutoPushSpellToActionBar, on by default), and a switch to the other
 -- talents makes their spells known again: empty buttons fill up. That is not
--- this addon's work, so it says so. It only tells: it never changes the setting
--- and never takes a spell off a button.
+-- this addon's work, so it says so. The setting changes only when the player
+-- ticks or unticks its line on the Bars tab (Layout.SetAutoPush), never by
+-- itself, and the addon never takes a spell off a button.
 local PUSH = "AutoPushSpellToActionBar"
-local STOP = "/console " .. PUSH .. " 0"
+Layout.PUSH_LABEL = "The game puts new spells on free buttons"
+local STOP = "untick \"" .. Layout.PUSH_LABEL .. "\" on the Bars and keys tab (/rh bars), or type /console " .. PUSH .. " 0"
 local push = { total = 0, fresh = 0, slots = {} }
 
 -- true: the setting is on, false: off, nil: the game does not say.
@@ -452,6 +454,22 @@ function Layout.AutoPush()
     if value == nil then value = ns.Call(GetCVar, PUSH) end
     if value == nil then return nil end
     return tostring(value) ~= "0"
+end
+
+-- The player's tick on the Bars tab: switches the game's own setting. Returns
+-- true when the game then says what was asked, else false and why not.
+function Layout.SetAutoPush(on)
+    on = on and true or false
+    if InCombatLockdown() then return false, "in combat: the game's setting can only be changed after the fight." end
+    local set = (C_CVar and C_CVar.SetCVar) or SetCVar
+    if type(set) ~= "function" then return false, "this game gives an addon no way to change that setting." end
+    pcall(set, PUSH, on and "1" or "0")
+    ns.Fire("LAYOUT")
+    -- Believe only what the game says afterwards.
+    if Layout.AutoPush() ~= on then
+        return false, "the game did not take the change. Type /console " .. PUSH .. (on and " 1" or " 0")
+    end
+    return true
 end
 
 -- The game said it put a spell on a button (SPELL_PUSHED_TO_ACTIONBAR).
@@ -476,7 +494,7 @@ function Layout.PushLine(keep)
     if on == false then
         text = text .. ", although its setting for that is off."
     else
-        text = text .. ". To stop that, type: " .. STOP
+        text = text .. ". To stop that, " .. STOP
     end
     if not keep then push.fresh, push.slots = 0, {} end
     return text
@@ -489,7 +507,7 @@ function Layout.PushStatus()
     if on == nil then
         text = "the game's setting \"new spells go on free buttons\" could not be read"
     elseif on then
-        text = "the game's setting \"new spells go on free buttons\" is on: a switch of talents fills free buttons. To stop that, type: " .. STOP
+        text = "the game's setting \"new spells go on free buttons\" is on: a switch of talents fills free buttons. To stop that, " .. STOP
     else
         text = "the game's setting \"new spells go on free buttons\" is off"
     end
