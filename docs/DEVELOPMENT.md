@@ -10,8 +10,8 @@ in game. "The owner" in these pages is the maintainer, who plays the addon.
 | Path | What it is |
 | --- | --- |
 | `RogueHelper/` | The addon. For development a junction in the game's `Interface\AddOns` folder points here, so the game runs these files directly (see the README). |
-| `tools/` | Offline checks: `check.js` (syntax, TOC, forbidden patterns), `mock.lua` (a model of the game), `tests.lua` (86 tests), `run-tests.js` (runs them in a Lua VM), `sim-replay.js` and `sim-replay.lua` (replay a simulator log through the helper's list). |
-| `logs/` | Logs the owner exported from the simulator's web page. `wowsims-log.csv` is a Combat fight. Data to read. |
+| `tools/` | Offline checks: `check.js` (syntax, TOC, forbidden patterns), `mock.lua` (a model of the game), `tests.lua` (87 tests), `run-tests.js` (runs them in a Lua VM), `sim-replay.js` and `sim-replay.lua` (replay simulator logs through the helper's list; `npm run sims`). |
+| `logs/` | Logs exported from the simulator's web page, one fight for each rogue preset (`sim-<preset>.csv`; `wowsims-log.csv` is an older Combat SS fight). Data to read. |
 | `docs/REFERENCES.md` | Research notes and sources. |
 
 Game folder (the default place): `C:\Program Files (x86)\World of Warcraft\_forever_`.
@@ -27,7 +27,8 @@ npm run all          # check.js, then every test (one to two minutes)
 npm run check        # syntax, TOC and forbidden patterns only
 npm test -- borders  # only the tests whose name contains "borders"
 npm test -- -v       # also show what the addon prints to chat
-node sim-replay.js ../logs/wowsims-log.csv   # where the helper differs from a simulator log
+npm run sims         # every simulator log in ../logs against the helper's list
+node sim-replay.js ../logs/sim-sub-death-mark.csv -v   # one log, press by press
 ```
 
 No Lua interpreter is needed. `luaparse` checks Lua 5.1 syntax and `fengari`
@@ -256,6 +257,29 @@ into a folder of its own, read, compare with `Rotations.lua` and the test `rotat
 Death Mark build`. The full table, the steps and the guide pages are in
 `docs/REFERENCES.md`, section 3.
 
-A log exported from the simulator's page can be replayed through the helper's list:
-`node sim-replay.js <log> ["<settings as a Lua table>"] [-v]` in `tools/`. The character
-in `sim-replay.lua` is the Combat one of the first log; change it for another build.
+### Checking the helper against the simulator's logs
+
+`npm run sims` in `tools/` replays every `.csv` in `logs/` through the helper's list and
+prints, for each log, at how many presses the first rule that fits is the ability the
+simulator pressed, and the pairs that differ. It prints two tables: the defaults, and
+every optional cooldown ticked (`COOLDOWNS_ON` in `sim-replay.js`). One log:
+`node sim-replay.js <log> [--preset name] ["{ settings as a Lua table }"] [-v]`.
+
+- The character of a replay is the simulator's preset: `PRESETS` in `sim-replay.js` holds
+  the saved talents of `ui/specs/rogue/dps/presets.ts` (one digit for each talent, in
+  the order of `TREES` in `Talents.lua`) and the kind of weapon in each hand. The file
+  name of a log says which preset it is (`sim-asn-muti.csv`, `sim-combat-bs.csv`, ...).
+  A new preset of the simulator needs a line there.
+- The simulator has no web API. Its page runs the simulator in the browser and nothing
+  of it runs here: a log is exported by hand and only read. To get a fresh one, open
+  <https://www.wowsims.com/forever/rogue/dps/>, pick the preset on the Rotation tab (and
+  its talents under "Saved Talents" on the Talents tab), go to Results, press "Sim 1
+  Iteration", then "Export Log" and "Download", and save the file over the one in
+  `logs/`.
+- The replay asks the helper 0.02 seconds after the simulator's own time of a press
+  (`LOOK` in `sim-replay.lua`), so a cooldown that ends at that instant is over for
+  both. The simulator queues presses: a few of its presses follow a decision made
+  before a point or a timer changed, and show as differences that are none.
+- A rule may differ from the simulator on purpose. Then it is listed in
+  `docs/REFERENCES.md`, section 3, with the reason. Every cooldown stays a switch of
+  its own on the Rotation tab; no rule may bring one into the list unasked.

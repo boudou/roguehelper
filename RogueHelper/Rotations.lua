@@ -67,7 +67,8 @@ end
 -- rest belongs to the build: its default depends on the talents, or the choice
 -- only makes sense there (a builder, the points for a finisher).
 local SHARED = {
-    usePremeditation = true, useGhostlyStrike = true, useShank = true, shankEnergy = true,
+    usePremeditation = true, premeditationInCombat = true,
+    useGhostlyStrike = true, useShank = true, shankEnergy = true,
     useRiposte = true, useExposeArmor = true, useVanish = true, usePreparation = true,
     useBladeFlurry = true, useAdrenalineRush = true, useColdBlood = true,
     fightSeconds = true, bleedSeconds = true, useTime = true,
@@ -115,11 +116,16 @@ function Rotations.Build()
     local defaults = {
         opener = "auto", builder = "auto",
         usePremeditation = true,
+        -- The simulator casts it in a fight too, and the game calls it usable there.
+        -- Nobody has seen it cast out of stealth in the game yet: off until ticked.
+        premeditationInCombat = false,
         useDeathMark = true, deathMarkPoints = 4,
         -- Rupture pays off with Blood Splatter or Hemorrhage, unless Eviscerate is talented up.
         useRupture = (T("bloodSplatter") > 0 or T("hemorrhage") > 0) and not flawless,
         rupturePoints = deathMarkBuild and 4 or 3,
-        useSliceAndDice = not deathMarkBuild, sliceAndDicePoints = 1,
+        -- A Death Mark build has better things to do with its points, unless Improved
+        -- Slice and Dice is talented: the simulator's list asks for that talent.
+        useSliceAndDice = not deathMarkBuild or T("improvedSliceAndDice") > 0, sliceAndDicePoints = 1,
         useEviscerate = not deathMarkBuild or flawless,
         evisceratePoints = (builder == "mutilate" and 3) or (builder == "backstab" and 4) or 5,
         -- Vanish and Preparation have long cooldowns that many players keep for emergencies.
@@ -134,7 +140,8 @@ function Rotations.Build()
         fightSeconds = 0, -- 0 = the length learned for this kind of target
         -- Death Mark pays out 6 seconds after the cast and not at all on a dead target.
         finishSeconds = deathMarkBuild and 7 or 6,
-        finishPoints = COMBAT[key] and 2 or 3,
+        -- The simulator spends from 3 points in the last seconds, on every build.
+        finishPoints = 3,
         bleedSeconds = 10,
         sliceSeconds = (COMBAT[key] and 9) or (ASSASSINATION[key] and 14) or 6,
     }
@@ -190,7 +197,8 @@ function Rotations.Build()
     local NoBleeds, bleedWords = Under(anyBleed and v.bleedSeconds or 0)
 
     if v.usePremeditation then
-        -- Asking for stealth here as well: the game's "can be cast" answer may be hidden.
+        -- Asking for stealth here as well: the game's "can be cast" answer may be hidden,
+        -- and it says yes in a fight (the rule for that is further down, with a switch).
         Add("premeditation", "in stealth, at 3 or fewer combo points", function(s)
             return s.cp <= 3 and s:Stealthed() and s:Ready("premeditation") and s:Can("premeditation")
         end)
@@ -221,19 +229,26 @@ function Rotations.Build()
     end
 
     if v.usePreparation then
-        -- Preparation once the cooldowns it brings back are all spent.
+        -- Preparation once the cooldowns it brings back are all spent, as in the
+        -- simulator's list: Ghostly Strike, Premeditation, Cold Blood, Blade Flurry and
+        -- Shank. Not Vanish: it is asked for only when Garrote has dropped, which may
+        -- not happen for minutes.
         local resets = {}
         if useGhostly then resets[#resets + 1] = "ghostlyStrike" end
         if v.usePremeditation and K("premeditation") then resets[#resets + 1] = "premeditation" end
-        if v.useVanish and K("vanish") then resets[#resets + 1] = "vanish" end
         -- Only cooldowns the helper itself asks for: one the player keeps for
         -- later would hold Preparation back for ever.
         if v.useColdBlood and K("coldBlood") then resets[#resets + 1] = "coldBlood" end
         if v.useBladeFlurry and K("bladeFlurry") then resets[#resets + 1] = "bladeFlurry" end
+        if v.useShank and K("shank") then resets[#resets + 1] = "shank" end
+        -- On a Death Mark build the simulator waits for Rupture to be on the target.
+        local needsRupture = deathMarkBuild and v.useRupture and K("rupture")
         if #resets > 0 and K("preparation") then
-            EnergyAtMost(85)
-            Add("preparation", "when its cooldowns are all spent, at 85 or less energy", function(s)
-                if s.energy > 85 or not s:InCombat() or not s:Ready("preparation") then return false end
+            EnergyAtMost(75)
+            Add("preparation", "when its cooldowns are all spent, at 75 or less energy"
+                .. (needsRupture and ", with Rupture on the target" or ""), function(s)
+                if s.energy > 75 or not s:InCombat() or not s:Ready("preparation") then return false end
+                if needsRupture and not s:Up("rupture") then return false end
                 for i = 1, #resets do
                     if s:Ready(resets[i]) then return false end
                 end
@@ -271,6 +286,13 @@ function Rotations.Build()
         Add("adrenalineRush", "at 50 or less energy" .. (needsSlice and ", with Slice and Dice up" or ""), function(s)
             return s.energy <= 50 and s:InCombat() and s:Ready("adrenalineRush")
                 and (not needsSlice or s:Up("sliceAndDice"))
+        end)
+    end
+
+    if v.usePremeditation and v.premeditationInCombat then
+        -- The simulator casts it in a fight too, below Shank and above the finishers.
+        Add("premeditation", "in a fight, at 3 or fewer combo points", function(s)
+            return s.cp <= 3 and s:InCombat() and s:Ready("premeditation") and s:Can("premeditation")
         end)
     end
 
@@ -332,7 +354,9 @@ function Rotations.Build()
     -- Hemorrhage is held back just before Ghostly Strike so the energy is there
     -- for Ghostly Strike and the Garrote that follows it.
     local hold = builder == "hemorrhage" and useGhostly
-    if hold then EnergyAtLeast(75) end
+    -- With Hemorrhage 75 energy is also where waiting at 5 points ends (below).
+    local spill = builder == "hemorrhage" and K("hemorrhage")
+    if hold or spill then EnergyAtLeast(75) end
     local function Hold(s)
         return hold and s.energy < 75 and not NoBleeds(s) and s:Left("garrote", 4) and not s:Left("garrote", 6)
     end
@@ -347,6 +371,13 @@ function Rotations.Build()
         or (v.useRupture and K("rupture") and "rupture")
         or (K("eviscerate") and "eviscerate")
     if nextFinisher then
+        -- Every rule above takes a state under 5 points, so this is 5 points with the
+        -- finisher not ready. The simulator presses Hemorrhage then, from 75 energy:
+        -- the point is lost, the energy would be lost too.
+        if spill then
+            Add("hemorrhage", "at 5 points with nothing ready and 75 or more energy: energy must not run over",
+                function(s) return s.energy >= 75 end)
+        end
         Add(nextFinisher, "at 5 points with nothing ready: wait for it", nil, true)
     else
         Add(builder, "otherwise", nil, true)
@@ -362,6 +393,9 @@ function Rotations.Build()
     Row({ kind = "choice", key = "opener", label = "Stealth opener", choices = Choices(OPENERS, autoOpener) }, autoOpener)
     Row({ kind = "choice", key = "builder", label = "Combo point builder", choices = Choices(BUILDERS, autoBuilder) })
     Row({ kind = "toggle", key = "usePremeditation", label = "Premeditation" }, "premeditation")
+    if v.usePremeditation then
+        Row({ kind = "toggle", key = "premeditationInCombat", label = "... also in a fight (untested)" }, "premeditation")
+    end
     Row({ kind = "toggle", key = "useDeathMark", label = "Death Mark from", number = Points("deathMarkPoints") }, "deathMark")
     Row({ kind = "toggle", key = "useRupture", label = "Rupture from", number = Points("rupturePoints") }, "rupture")
     Row({ kind = "toggle", key = "useSliceAndDice", label = "Slice and Dice from", number = Points("sliceAndDicePoints") }, "sliceAndDice")

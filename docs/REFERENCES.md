@@ -94,6 +94,9 @@ How to bring the helper up to date:
 3. Compare the conditions and their order with `RogueHelper/Rotations.lua` and with the
    expected list in the test `rotation: the Death Mark build`.
 4. Change the rule, its test and the numbers in section 2, then run `npm run all`.
+5. Run `npm run sims` and compare the counts with the table under "Every preset of the
+   simulator, replayed" below. For fresh logs see `docs/DEVELOPMENT.md`, "Checking the
+   helper against the simulator's logs".
 
 The guides worth a second look when the game is patched: the three sixtysim rotation pages
 ([Subtlety][sixty-sub], [Combat][sixty-combat], [Assassination][sixty-assa]),
@@ -160,7 +163,8 @@ prints the casts where the first rule that fits is another ability.
     Slice and Dice up. Not explained: the page may run another version of the list.
   - At 2 points with 4.7 seconds left the helper says Eviscerate (`finishPoints` 2 on
     Combat, from the sixtysim guide); the simulator builds to 3. One global cooldown;
-    the number is a setting on the Rotation tab.
+    the number is a setting on the Rotation tab. (Since 0.6.6 the default is 3 on
+    every build.)
 - **Read from the log:**
   - Shank gives no combo point here (`shank.go`: the points come from Boot Knife, by
     chance per rank) and Garrote gives 1. The owner's 2 and 2 in game come with the
@@ -168,6 +172,110 @@ prints the casts where the first rule that fits is another ability.
   - Ruthlessness (talent 14156) gave one point back 14 times after a finisher. That is
     most likely the "one point is often back at once" of the party log in section 6.
   - A dodged Eviscerate keeps the points; the simulator cast it again.
+
+### Every preset of the simulator, replayed (2026-12-08)
+
+One fight of three minutes for each preset of the simulator's rogue page
+(<https://www.wowsims.com/forever/rogue/dps/>, "Sim 1 Iteration", "Export Log") is in
+`logs/`. `npm run sims` replays them all. The page has six rotation presets and two more
+sets of saved talents for Death Mark; the saved talents are in `PRESETS` in
+`tools/sim-replay.js`. Every preset but "Death Mark no Slice" has three points in
+Improved Slice and Dice.
+
+**The simulator's list in short** (`default.apl.json`; the number is the place in the
+list, the first that fits wins). Its options: start out of stealth, Garrote as the
+opener, Vanish for damage on, Expose Armor off, Backstab off (the Combat BS preset turns
+it on). "About to end" is 6 seconds or less. Before the pull: Blade Flurry at 3 seconds,
+Premeditation at 2.
+
+| # | Ability | When |
+| --- | --- | --- |
+| 3 | Garrote | Under 5 points, not on the target (it needs stealth or the Ghostly Strike buff). |
+| 4 | Vanish | Garrote not on the target, energy for it, under 5 points, one second into the fight; or Ghostly Strike missed. |
+| 5 | Preparation | Ghostly Strike, Premeditation, Cold Blood and Blade Flurry each spent or not talented, Shank spent, 75 or less energy, and with Death Mark: Rupture on the target. Vanish is not asked. |
+| 8 | The other cooldowns (Blade Flurry, potions ...) | Slice and Dice up, or Death Mark on the target. |
+| 10 | Shank | 80 or less energy; with Boot Knife also 3 or fewer points. |
+| 11 | Adrenaline Rush | 50 or less energy, Slice and Dice up. |
+| 18 | Premeditation | 3 or fewer points. No word about stealth. |
+| 19 | Death Mark | 4 or more points. |
+| 20 | Rupture | Blood Splatter or Hemorrhage talented, not on the target, 4 or more points (3 without Death Mark), not about to end, not with Flawless Execution. |
+| 21 | Slice and Dice | Not up, 1 or more points, not about to end, **and Improved Slice and Dice talented**. |
+| 22 | Cold Blood | 5 points and energy for Eviscerate. |
+| 23 | Eviscerate | 5 points (4 with Backstab on; 3 with Mutilate, or when about to end; any with Cold Blood up); not on a Death Mark build without Flawless Execution; with Serrated Blades only while Rupture has 3 seconds or more. |
+| 24 | Ghostly Strike | Under 5 points, Garrote has 4 seconds or less. |
+| 25 | Hemorrhage | With Backstab on: to keep its debuff up. |
+| 27 | Mutilate | Under 5 points. |
+| 28 | Hemorrhage | (Under 5 points, or 75 or more energy) and (Garrote has 6 seconds or more, or no Ghostly Strike, or 75 or more energy). |
+| 29 | Sinister Strike | Under 5 points, when there is neither Mutilate nor Hemorrhage. |
+
+**The result.** At how many presses of the fight the helper's first fitting rule is the
+ability the simulator pressed. "Ticked" has Blade Flurry, Adrenaline Rush, Vanish,
+Preparation and Premeditation in a fight switched on.
+
+| Log | Simulator preset | Helper's build | Before 0.6.6 | Defaults | Ticked |
+| --- | --- | --- | --- | --- | --- |
+| `sim-sub-death-mark.csv` | Subtlety Death Mark (with Slice) | `subDeathMark` | 98 of 114 | 107 | 110 |
+| `sim-sub-death-mark-no-slice.csv` | Death Mark no Slice | `subDeathMark` | 96 of 109 | 100 | 103 |
+| `sim-hemo-seal-fate.csv` | Hemo Seal Fate | `hemoSealFate` | 111 of 119 | 112 | 113 |
+| `sim-combat-ss.csv` | Combat SS | `combatSwords` | 112 of 115 | 112 | 113 |
+| `sim-combat-venom.csv` | Combat Venom | `combatSwords` | 105 of 108 | 106 | 107 |
+| `sim-combat-bs.csv` | Combat BS | `combatDaggers` | 88 of 93 | 89 | 90 |
+| `sim-asn-muti.csv` | Asn Muti | `mutilate` | 99 of 104 | 99 | 99 |
+| `wowsims-log.csv` | Combat SS (the log of 2026-12-07) | `combatSwords` | 114 of 118 | 115 | 116 |
+
+**Changed in 0.6.6 after these replays:**
+
+- Slice and Dice on a Death Mark build follows the talent Improved Slice and Dice
+  (rule 21). The simulator never casts it without the talent, on any build; the helper
+  keeps it on by default on the other builds, as before (every preset of the simulator
+  for them has the talent).
+- Hemorrhage at 5 points with 75 or more energy when no finisher is ready (rule 28).
+- Premeditation in a fight (rule 18) as a switch, off by default: the game reports it
+  usable there (section 6), nobody has cast it there yet.
+- Preparation by rule 5: 75 energy, Shank in its list, Vanish out of it, Rupture on the
+  target for Death Mark. It stays off by default.
+- The last-seconds Eviscerate from 3 points on Combat too (rule 23).
+
+**Differs on purpose, not changed:**
+
+- **Cooldowns are the player's.** Blade Flurry, Adrenaline Rush, Vanish and Preparation
+  are off until ticked, Premeditation in a fight too. Each is one or two presses of a
+  fight. With Vanish ticked the helper asks for it at once, the simulator one second
+  into a fight it opens out of stealth: one press in every log.
+- **Adrenaline Rush** came at 80 to 90 energy right after the first Slice and Dice in
+  the Combat logs. Rule 11 says 50 or less; the press most likely comes from rule 8,
+  which casts every cooldown without a rule of its own. The helper keeps 50 or less.
+- **The last seconds.** The simulator has one rule for the end of a fight: Eviscerate
+  from 3 points in the last 6 seconds, not on a Death Mark build. It still casts Garrote
+  and Rupture within the last 13 seconds, and Death Mark 2 seconds before the end. The helper
+  stops the bleeds 10 seconds before the end and spends with Eviscerate in the last 7,
+  on Death Mark too (the reasons are in the next part). That is 2 to 5 presses of the
+  Hemorrhage and Death Mark logs.
+- **The opener with a dagger.** With a dagger in the main hand the helper's choice
+  "auto" opens with Ambush; the simulator's option is Garrote (Ambush is its other
+  option). One press in the Mutilate and Combat BS logs; the opener is a setting.
+- **Energy for the next ability.** The helper shows what comes next also when the energy
+  for it is not there yet; the simulator presses a cheaper builder then (one Hemorrhage
+  at 3 points in the last seconds of the Hemo Seal Fate log).
+- **Backstab with Hemorrhage kept up** (rule 25) has no rule in the helper: it builds
+  with one of the two.
+
+**Not differences:** the simulator queues its presses. Three times in the Mutilate log
+it pressed Eviscerate in the moment Slice and Dice had just run out (its own rule 21
+stands above), and three times in the Hemorrhage and Death Mark logs it pressed
+Hemorrhage with Garrote at 5.8 to 6.0 seconds, the edge of rule 28, where the helper
+says "wait" for Ghostly Strike.
+
+**Builds without a preset.** Plain Hemorrhage (`subHemorrhage`), `assassination` and
+`subtlety` without their key talent, and `leveling` have no preset to replay. They are
+built by the same code from the same rules, so Shank, Rupture, Ghostly Strike, the
+Eviscerate points and the new Hemorrhage rule are the ones checked above.
+
+**Read from the simulator's code:** Slice and Dice lasts (6 + 3 x points) x (1 + 0.15 x
+rank of the talent), as in `Tracker.lua`. Garrote needs stealth or the Ghostly Strike
+buff. Preparation makes ready again: Cold Blood, Premeditation, Vanish, Ghostly Strike,
+Blade Flurry, Adrenaline Rush, Riposte and Shank. Premeditation has no stealth
+condition there.
 
 ### A target that will die soon (health and the length of the fight)
 

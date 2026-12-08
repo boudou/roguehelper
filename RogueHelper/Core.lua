@@ -4,7 +4,7 @@
 local ADDON, ns = ...
 
 ns.ADDON = ADDON
-ns.VERSION = "0.6.5"
+ns.VERSION = "0.6.6"
 ns.UNKNOWN_ICON = 134400 -- the red question mark; a macro with it takes its icon from #showtooltip
 
 -- The game hides some combat values from addons ("secret" values). A secret may

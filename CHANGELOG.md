@@ -4,9 +4,28 @@ Notable changes to Rogue Helper. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-08
+
+Every build was checked against a fight of the WoWSims Forever simulator, one for each of its rogue presets. `/reload` is enough.
+
+### Added
+
+- "Premeditation ... also in a fight" on the Rotation tab, off until ticked: at 3 or fewer combo points, below Shank. The simulator casts it there; in the game it has not been tried.
+- Hemorrhage at 5 combo points with 75 or more energy when the finisher is not ready, on every build that builds with Hemorrhage. Before, the helper said "wait" and the energy ran over.
+- `npm run sims` in `tools/`: every simulator log in `logs/` is replayed through the helper's list, with the defaults and with every optional cooldown ticked. `node sim-replay.js <log> -v` shows one fight press by press.
+- Seven simulator logs in `logs/`, one for each preset of the simulator's rogue page.
+- A thank-you to the authors of WoWSims Forever on the README.
+
 ### Changed
 
+- Slice and Dice on a Death Mark build is on when the talent Improved Slice and Dice is taken, and off without it, as in the simulator's list. It can be ticked or unticked on the Rotation tab either way.
+- Preparation (still off until ticked): at 75 or less energy (was 85), when Shank is spent too, on a Death Mark build only with Rupture on the target, and a Vanish that is ready no longer holds it back.
+- Combat spends from 3 combo points in a target's last seconds, like the other builds (was 2).
 - The README shows the latest release, the download count and the state of the builds, and links to the wiki.
+
+### Fixed
+
+- The replay of a simulator log read the character from one fixed Combat build. It now takes the talents and weapons of the preset the log was made with, and no longer counts a cooldown that ends at the instant of a press as still running.
 
 ## [0.6.5] - 2026-12-08
 
@@ -84,4 +103,5 @@ The first version in this repository. Everything before it was built in December
 - `RH Ghostly` as a cast sequence; Preparation as its own setting.
 
 [Unreleased]: https://github.com/boudou/roguehelper/compare/v0.6.5...HEAD
+[0.6.6]: https://github.com/boudou/roguehelper/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/boudou/roguehelper/releases/tag/v0.6.5
