@@ -102,6 +102,6 @@ The first version in this repository. Everything before it was built in December
 - The settings window with a minimap button, the macro writer, `/rprobe`.
 - `RH Ghostly` as a cast sequence; Preparation as its own setting.
 
-[Unreleased]: https://github.com/boudou/roguehelper/compare/v0.6.5...HEAD
+[Unreleased]: https://github.com/boudou/roguehelper/compare/v0.6.6...HEAD
 [0.6.6]: https://github.com/boudou/roguehelper/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/boudou/roguehelper/releases/tag/v0.6.5
