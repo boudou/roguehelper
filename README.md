@@ -1,7 +1,23 @@
+<div align="center">
+
 # Rogue Helper
 
-[![CI](https://github.com/boudou/roguehelper/actions/workflows/ci.yml/badge.svg)](https://github.com/boudou/roguehelper/actions/workflows/ci.yml)
+**A rotation helper for rogues on WoW Forever: one icon for the next ability, a gold border on its button.**
+It shows and highlights. The press stays yours.
+
+[![Latest release](https://img.shields.io/github/v/release/boudou/roguehelper)](https://github.com/boudou/roguehelper/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/boudou/roguehelper/total)](https://github.com/boudou/roguehelper/releases)
+[![Game: WoW Forever 1.60](https://img.shields.io/badge/game-WoW%20Forever%201.60-informational)](#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+<br>
+[![CI](https://github.com/boudou/roguehelper/actions/workflows/ci.yml/badge.svg)](https://github.com/boudou/roguehelper/actions/workflows/ci.yml)
+[![Release build](https://github.com/boudou/roguehelper/actions/workflows/release.yml/badge.svg)](https://github.com/boudou/roguehelper/actions/workflows/release.yml)
+[![Last commit](https://img.shields.io/github/last-commit/boudou/roguehelper)](https://github.com/boudou/roguehelper/commits/main)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+
+[Download](https://github.com/boudou/roguehelper/releases/latest) · [Quick start](https://github.com/boudou/roguehelper/wiki#quick-start) · [Wiki](https://github.com/boudou/roguehelper/wiki) · [Commands](#commands) · [Troubleshooting](https://github.com/boudou/roguehelper/wiki/Troubleshooting) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+
+</div>
 
 A rotation helper for rogues on **WoW Forever**. It shows the next ability to press and
 puts a gold border on that ability's action button. It does not press anything: the game
@@ -23,16 +39,17 @@ been played with it.
 
 ## Install
 
-Copy the folder `RogueHelper` of this repository into the game's addon folder, so that
-`RogueHelper.toc` ends up here:
+Download `RogueHelper-<version>.zip` from the
+[latest release](https://github.com/boudou/roguehelper/releases/latest), close the game and
+unpack the zip into the game's addon folder, so that `RogueHelper.toc` ends up here:
 
 ```
 World of Warcraft\_forever_\Interface\AddOns\RogueHelper\RogueHelper.toc
 ```
 
-Get the folder from the zip of a [release](https://github.com/boudou/roguehelper/releases)
-when there is one, or from "Code", "Download ZIP" on GitHub. Start the game, log in on a
-rogue and type `/rh`.
+Start the game, log in on a rogue and type `/rh`. The
+[wiki](https://github.com/boudou/roguehelper/wiki) has a quick start, a page for each tab
+of the settings and a page for when something does not work.
 
 To work on the addon, let the game run the files of your clone through a junction instead
 of a copy (Windows, in a command prompt started as administrator):
@@ -357,6 +374,8 @@ There is no Lua interpreter to install: the checks run in Node.js (22 or newer).
   sources, and what the game showed.
 - [docs/TESTING.md](docs/TESTING.md): what is still to be seen in game.
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version.
+- [The wiki](https://github.com/boudou/roguehelper/wiki): the pages for players. Its
+  rotation list, macro table and bars table are copies of the ones here; change both.
 
 ## Status
 
