@@ -4,6 +4,15 @@ Notable changes to Rogue Helper. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.6.10] - 2026-12-09
+
+`/reload` is enough.
+
+### Changed
+
+- `RH Riposte` is no longer marked "(experimental)" on the Macros tab: it was reported
+  working in game. No macro is marked experimental now.
+
 ## [0.6.9] - 2026-12-09
 
 `/reload` is enough.
@@ -139,7 +148,8 @@ The first version in this repository. Everything before it was built in December
 - The settings window with a minimap button, the macro writer, `/rprobe`.
 - `RH Ghostly` as a cast sequence; Preparation as its own setting.
 
-[Unreleased]: https://github.com/boudou/roguehelper/compare/v0.6.9...HEAD
+[Unreleased]: https://github.com/boudou/roguehelper/compare/v0.6.10...HEAD
+[0.6.10]: https://github.com/boudou/roguehelper/compare/v0.6.9...v0.6.10
 [0.6.9]: https://github.com/boudou/roguehelper/compare/v0.6.8...v0.6.9
 [0.6.8]: https://github.com/boudou/roguehelper/compare/v0.6.7...v0.6.8
 [0.6.7]: https://github.com/boudou/roguehelper/compare/v0.6.6...v0.6.7
