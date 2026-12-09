@@ -333,6 +333,24 @@ end
 
 -- The parts nobody protects: icon, time left, how many in the bags. This runs
 -- in combat too. `on` is Poisons.OnWeapon of the button's hand.
+-- The picture of a kind the bags do not hold: that of the best item of the
+-- kind that the game knows. Only an answer is kept.
+local kindIcons = {}
+local function KindIcon(kind)
+    if kindIcons[kind] then return kindIcons[kind] end
+    for _, id in ipairs(kindByKey[kind].ids or {}) do
+        local icon = ns.Call(ItemApi("GetItemIconByID"), id)
+        if (type(icon) == "number" or type(icon) == "string") and icon ~= ns.UNKNOWN_ICON then
+            kindIcons[kind] = icon
+            return icon
+        end
+    end
+    return ns.UNKNOWN_ICON
+end
+
+-- A picture that is not in colour is also a little darker.
+local DIM = 0.7
+
 local function PaintOne(parts, on)
     local hand = parts.hand
     local kind = "none"
@@ -345,17 +363,16 @@ local function PaintOne(parts, on)
         end
     end
     local item = found[kind]
+    local grey = true
     if kind == "none" then
         parts.icon:SetTexture(ns.UNKNOWN_ICON)
-        parts.icon:SetDesaturated(true)
         parts.count:SetText("")
     elseif item then
         parts.icon:SetTexture(item.icon)
-        parts.icon:SetDesaturated(false)
         parts.count:SetText(tostring(item.count))
+        grey = false
     else
-        parts.icon:SetTexture(ns.UNKNOWN_ICON)
-        parts.icon:SetDesaturated(true)
+        parts.icon:SetTexture(KindIcon(kind))
         parts.count:SetText("|cffff40400|r")
     end
 
@@ -366,11 +383,15 @@ local function PaintOne(parts, on)
     local part = parts.stone and "stone" or kindByKey[kind].part or "poison"
     local coat = nil
     if on and HasWeapon(hand) then coat = on[part] end
-    if coat == nil then
+    -- Surely not on the weapon: no word, the picture loses its colour and a
+    -- red bar lies along its top, where the time would be.
+    local bare = coat == false and kind ~= "none"
+    if bare then parts.bare:Show() else parts.bare:Hide() end
+    grey = grey or bare
+    parts.icon:SetDesaturated(grey)
+    parts.icon:SetVertexColor(grey and DIM or 1, grey and DIM or 1, grey and DIM or 1)
+    if not coat then
         parts.time:SetText("")
-        parts.charges:SetText("")
-    elseif not coat then
-        parts.time:SetText(kind ~= "none" and "|cffff4040none|r" or "")
         parts.charges:SetText("")
     else
         local text = coat.seconds and Minutes(coat.seconds) or ""
@@ -535,6 +556,10 @@ local function CreateButtons()
         -- A red mark when a click is set to something the bags do not hold.
         local missing = visual:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         missing:SetPoint("LEFT", visual, "LEFT", 2, 0)
+        -- The red bar of a weapon with nothing on it. Dress() gives it its place.
+        local bare = visual:CreateTexture(nil, "ARTWORK", nil, 1)
+        bare:SetColorTexture(0.95, 0.2, 0.2, 0.95)
+        bare:Hide()
 
         local name = "RogueHelper" .. (stone and "Stone" or "Poison") .. (hand.key == "main" and "Main" or "Off")
         local button = CreateFrame("Button", name, holder, "SecureActionButtonTemplate")
@@ -548,10 +573,11 @@ local function CreateButtons()
         local parts = {
             hand = hand, stone = stone,
             button = button, visual = visual, icon = icon, time = time, count = count, charges = charges,
-            missing = missing,
+            missing = missing, bare = bare,
             texts = {}, -- [way key] = the macro text now on the button
         }
         faces[#faces + 1] = parts
+        button.face = parts
         return parts
     end
     for _, hand in ipairs(Poisons.HANDS) do hands[hand.key] = Make(hand, false) end
@@ -739,6 +765,12 @@ local function Dress()
         ns.StyleText(parts.count, look, "GameFontHighlightSmall", 12)
         ns.StyleText(parts.charges, look, "GameFontNormalSmall", 12)
         ns.StyleText(parts.missing, look, "GameFontNormalLarge", 18)
+        -- The red bar: inside the two lines of a look's edge, three screen pixels high.
+        local pixel = ns.Pixel(parts.visual)
+        parts.bare:ClearAllPoints()
+        parts.bare:SetPoint("TOPLEFT", parts.visual, "TOPLEFT", 2 * pixel, -2 * pixel)
+        parts.bare:SetPoint("TOPRIGHT", parts.visual, "TOPRIGHT", -2 * pixel, -2 * pixel)
+        parts.bare:SetHeight(3 * pixel)
     end
     ns.StyleText(handle.text, look, "GameFontNormalSmall", 11)
 end

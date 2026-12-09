@@ -4,6 +4,17 @@ Notable changes to Rogue Helper. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-09
+
+Released as `v0.7.2`, the first release since 0.6.6: it holds 0.6.7 to 0.7.1 too, which
+had no release of their own. Coming from 0.6.6 or older there is a new file: **close the
+game and start it again**. From 0.7.0 or 0.7.1 a `/reload` is enough.
+
+### Changed
+
+- A weapon button no longer writes a red "none" when its part is not on the weapon. The picture loses its colour and a thin red bar lies along its top, where the time is when something is on. The mouseover still says in words what is missing.
+- A button whose kind the bags do not hold shows that kind's picture in grey, not a question mark. The red 0 stays.
+
 ## [0.7.1] - 2026-12-09
 
 `/reload` is enough.
@@ -176,12 +187,13 @@ The first version in this repository. Everything before it was built in December
 - The settings window with a minimap button, the macro writer, `/rprobe`.
 - `RH Ghostly` as a cast sequence; Preparation as its own setting.
 
-[Unreleased]: https://github.com/boudou/roguehelper/compare/v0.7.1...HEAD
-[0.7.1]: https://github.com/boudou/roguehelper/compare/v0.7.0...v0.7.1
-[0.7.0]: https://github.com/boudou/roguehelper/compare/v0.6.10...v0.7.0
-[0.6.10]: https://github.com/boudou/roguehelper/compare/v0.6.9...v0.6.10
-[0.6.9]: https://github.com/boudou/roguehelper/compare/v0.6.8...v0.6.9
-[0.6.8]: https://github.com/boudou/roguehelper/compare/v0.6.7...v0.6.8
-[0.6.7]: https://github.com/boudou/roguehelper/compare/v0.6.6...v0.6.7
+[Unreleased]: https://github.com/boudou/roguehelper/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/boudou/roguehelper/compare/v0.6.6...v0.7.2
+[0.7.1]: https://github.com/boudou/roguehelper/commit/2d3f22810eaad53f7288c535857f367b581b4c8a
+[0.7.0]: https://github.com/boudou/roguehelper/commit/a605cbeb368724d944d64682d52f6faa523fc278
+[0.6.10]: https://github.com/boudou/roguehelper/commit/03352cd5b3fd9604251b2d64e96c0c2725805620
+[0.6.9]: https://github.com/boudou/roguehelper/commit/343fc3ca64e92936d27679e96f07f073ece6dba7
+[0.6.8]: https://github.com/boudou/roguehelper/commit/b7574e193250d62542f14adfadd7c3ebcae06ebb
+[0.6.7]: https://github.com/boudou/roguehelper/commit/aed32d5a1c55d6ee77c46d71610083396076dd4b
 [0.6.6]: https://github.com/boudou/roguehelper/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/boudou/roguehelper/releases/tag/v0.6.5
