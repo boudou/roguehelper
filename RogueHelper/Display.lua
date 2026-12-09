@@ -482,6 +482,7 @@ function Display.Status()
     add("game curves: " .. Engine.curveCheck)
     add("layers: " .. (layers and #layers or 0) .. ", action buttons matched: " .. #buttons)
     if ns.Layout and ns.Layout.PushStatus then add(ns.Layout.PushStatus()) end
+    if ns.Aggro then add(ns.Aggro.Status()) end
     if Display.lastError then add("last display error: " .. Display.lastError) end
     if Tracker.lastError then add("last tracker error: " .. Tracker.lastError) end
     return lines

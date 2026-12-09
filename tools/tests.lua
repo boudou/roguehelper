@@ -2193,13 +2193,14 @@ test("options: every button and check box can be pressed", function()
     for _, hidden in ipairs({ false, true }) do
         local ns = Start(nil, hidden and HideEverything or nil)
         SlashCmdList.ROGUEHELPER("")
-        for _, tab in ipairs({ "Rotation", "Display", "Macros", "Bars and keys", "Poisons" }) do
+        for _, tab in ipairs({ "Rotation", "Display", "Macros", "Bars and keys", "Poisons", "Aggro" }) do
             ButtonNamed(tab):Click()
             local pressed = 0
             for _, widget in ipairs(Widgets()) do
                 if Shown(widget) and widget._scripts.OnClick and widget._text ~= "Rotation"
                     and widget._text ~= "Display" and widget._text ~= "Macros"
-                    and widget._text ~= "Bars and keys" and widget._text ~= "Poisons" then
+                    and widget._text ~= "Bars and keys" and widget._text ~= "Poisons"
+                    and widget._text ~= "Aggro" then
                     widget:Click()
                     pressed = pressed + 1
                 end
@@ -3893,6 +3894,349 @@ test("macros: a text the game gives back with another end is not a difference", 
     local old = M.macros[GetMacroIndexByName("RH Hemorrhage")]
     old.name, old.fromFile = "RH Builder", true
     eq(Macros.OldName(builder), "RH Builder", "the old macro holds the same text")
+    NoErrors(ns)
+end)
+
+---------------------------------------------------------------------------
+-- The aggro gauge on nameplates
+---------------------------------------------------------------------------
+local function BarColour(gauge)
+    local c = gauge.base._barColor
+    for name, colour in pairs(gauge._owner.COLORS) do
+        if colour[1] == c[1] and colour[2] == c[2] and colour[3] == c[3] then return name end
+    end
+    return "?"
+end
+
+-- The gauge of a nameplate after the next look at the plates: nil when it is
+-- not on screen, else the frame, with what a player sees in .colour and .label.
+local function Gauge(ns, unit)
+    M.Advance(0.3)
+    local gauge = ns.Aggro.GaugeOf(unit)
+    if not gauge or not M.EffectiveShown(gauge) then return nil end
+    gauge._owner = ns.Aggro
+    gauge.colour = BarColour(gauge)
+    -- With a hidden threat the colour is whichever bar the game's curves made visible.
+    if gauge.hot._alpha > 0 then gauge.colour = "inside" elseif gauge.warm._alpha > 0 then gauge.colour = "close" end
+    gauge.label = gauge.text._text
+    return gauge
+end
+
+test("aggro: the distance at which a mob notices", function()
+    local ns = Start()
+    local Radius = ns.Aggro.Radius
+    eq(Radius(60, 60, 0), 20, "the same level")
+    eq(Radius(63, 60, 0), 23, "three levels above")
+    eq(Radius(52, 60, 0), 12, "eight levels below")
+    eq(Radius(20, 60, 0), 5, "never under 5 yards")
+    eq(Radius(-1, 60, 0), 30, "a skull counts as ten levels above")
+    eq(Radius(60, 60, 4), 24, "the player's correction")
+    eq(Radius(60, 60, 90), 45, "never over 45 yards")
+    eq(Radius(nil, 60, 0), nil, "no level, no distance")
+    eq(ns.Aggro.Zone(20, 30, 20), "far", "surely outside")
+    eq(ns.Aggro.Zone(15, 20, 20), "inside", "surely inside")
+    eq(ns.Aggro.Zone(20, 30, 23), "close", "cannot be told")
+    eq(ns.Aggro.Zone(35, nil, 40), "close", "beyond every check and the distance is bigger still")
+    eq(ns.Aggro.Zone(nil, nil, 20), "unknown", "no check answered")
+end)
+
+test("aggro: a gauge on a mob's nameplate before the pull", function()
+    local ns = Start()
+    eq(ns.db.aggro.enabled, true, "on at first")
+    local plate = M.AddPlate("nameplate1", { level = 63, distance = 40 })
+    local gauge = Gauge(ns, "nameplate1")
+    ok(gauge, "a gauge on the plate")
+    eq(gauge._parent, plate.frame, "it belongs to the plate")
+    eq(gauge.label, "23", "the yards at which a mob three levels above notices")
+    eq(gauge.colour, "far", "40 yards away: green")
+    eq(gauge.base._value, 100, "the bar is full")
+    plate.distance = 26
+    eq(Gauge(ns, "nameplate1").colour, "close", "between 20 and 30 yards, and it notices at 23: yellow")
+    plate.distance = 18
+    eq(Gauge(ns, "nameplate1").colour, "inside", "inside 20 yards: red")
+    M.rangeHidden = true
+    eq(Gauge(ns, "nameplate1").colour, "unknown", "the game tells no distance: grey")
+    M.rangeHidden = false
+
+    -- What gets no gauge.
+    M.stealthed = true
+    eq(Gauge(ns, "nameplate1"), nil, "in stealth a mob notices by other rules")
+    M.stealthed = false
+    ok(Gauge(ns, "nameplate1"), "back out of stealth")
+    plate.reaction = 4
+    eq(Gauge(ns, "nameplate1"), nil, "a mob that does not attack by itself")
+    plate.reaction = 2
+    plate.isPlayer = true
+    eq(Gauge(ns, "nameplate1"), nil, "a player")
+    plate.isPlayer = false
+    plate.attackable = false
+    eq(Gauge(ns, "nameplate1"), nil, "one that cannot be attacked")
+    plate.attackable = true
+    plate.dead = true
+    eq(Gauge(ns, "nameplate1"), nil, "a dead one")
+    plate.dead = false
+    plate.combat = true
+    eq(Gauge(ns, "nameplate1"), nil, "alone, a mob that fights")
+    plate.combat = false
+    ok(Gauge(ns, "nameplate1"), "and back")
+
+    -- Every plate has its own gauge, and it goes with the plate.
+    M.AddPlate("nameplate2", { level = 58, distance = 12 })
+    local second = Gauge(ns, "nameplate2")
+    eq(second.label, "18", "two levels below")
+    eq(second.colour, "inside", "12 yards")
+    local shown, plates = ns.Aggro.Count()
+    eq(shown .. "/" .. plates, "2/2", "counted")
+    M.RemovePlate("nameplate1")
+    eq(Gauge(ns, "nameplate1"), nil, "the plate left the screen")
+    eq(M.EffectiveShown(gauge), false, "its gauge is hidden")
+    ok(Gauge(ns, "nameplate2"), "the other stays")
+    NoErrors(ns)
+end)
+
+test("aggro: plates that were on screen before the addon started", function()
+    local ns = Start(nil, function()
+        M.AddPlate("nameplate3", { distance = 8 })
+    end)
+    local gauge = Gauge(ns, "nameplate3")
+    ok(gauge, "found at the start")
+    eq(gauge.label .. " " .. gauge.colour, "20 inside", "what it shows")
+    NoErrors(ns)
+end)
+
+test("aggro: the distance comes from what the game answers about reach", function()
+    local ns = Start(nil, function()
+        -- The game says that item 10645 casts Blind: it reaches 10 yards, not the 20 of the list.
+        M.itemSpells[10645] = 2094
+        M.itemReach[10645] = 10
+    end)
+    local plate = M.AddPlate("nameplate1", { distance = 12 })
+    local low, high = ns.Aggro.Distance("nameplate1")
+    eq(low .. "-" .. high, "10-15", "between the two nearest answers")
+    plate.distance = 3
+    low, high = ns.Aggro.Distance("nameplate1")
+    eq(low .. "-" .. high, "0-5", "in reach of a strike")
+    plate.distance = 60
+    low, high = ns.Aggro.Distance("nameplate1")
+    eq(low .. "-" .. tostring(high), "35-nil", "beyond every check")
+    -- Throw answers only with a thrown weapon; without it the 30 yards come from an item.
+    M.reach.Throw = nil
+    plate.distance = 28
+    low, high = ns.Aggro.Distance("nameplate1")
+    eq(low .. "-" .. high, "15-30", "without Throw")
+    -- Answers that cannot both be true are not believed.
+    M.itemReach[18904] = 8
+    eq(ns.Aggro.Distance("nameplate1"), nil, "one says farther than 35 yards, another within 30")
+    ok(string.find(ns.Aggro.Answers("nameplate1"), "35=false", 1, true), "the answers for the probe")
+    NoErrors(ns)
+end)
+
+test("aggro: the threat on a mob that fights, in a group", function()
+    local ns = Start()
+    M.group = "party"
+    local plate = M.AddPlate("nameplate1", { combat = true, threat = 40, distance = 5 })
+    local gauge = Gauge(ns, "nameplate1")
+    ok(gauge, "a gauge on a mob that fights")
+    eq(gauge.label .. " " .. gauge.colour, "40% far", "40 percent: green")
+    eq(gauge.base._value, 40, "the bar fills with the threat")
+    plate.threat = 72.4
+    gauge = Gauge(ns, "nameplate1")
+    eq(gauge.label .. " " .. gauge.colour, "72% close", "from 60 percent: yellow")
+    plate.threat = 95
+    eq(Gauge(ns, "nameplate1").colour, "inside", "from 90 percent: red")
+    plate.threat = 130
+    gauge = Gauge(ns, "nameplate1")
+    eq(gauge.label, "130%", "the game's number as it is")
+    eq(gauge.base._value, 100, "the bar is full at 100")
+    plate.threat = nil
+    eq(Gauge(ns, "nameplate1"), nil, "a mob that does not have the player on its list")
+
+    -- A hidden threat: the bar and the number take it as it is, the colour comes from the game's curves.
+    M.secret.threat = true
+    plate.threat = 30
+    gauge = Gauge(ns, "nameplate1")
+    eq(gauge.label .. " " .. gauge.colour, "30% far", "hidden, 30 percent")
+    eq(gauge.base._valueSecret, true, "the bar got the hidden value")
+    eq(gauge.text._textSecret, true, "the text too")
+    plate.threat = 70
+    eq(Gauge(ns, "nameplate1").colour, "close", "hidden, 70 percent")
+    plate.threat = 96
+    gauge = Gauge(ns, "nameplate1")
+    eq(gauge.label .. " " .. gauge.colour, "96% inside", "hidden, 96 percent")
+    eq(gauge.hot._valueSecret, true, "every bar holds the same value")
+    -- A game whose curves refuse a hidden value: the bar still fills, in grey.
+    M.evaluateRejectsSecrets = true
+    gauge = Gauge(ns, "nameplate1")
+    eq(gauge.colour, "unknown", "no colour is claimed")
+    eq(gauge.base._value, 96, "the bar still fills")
+    M.evaluateRejectsSecrets = false
+    -- A game whose bars refuse a hidden value: no threat gauge, and no fault.
+    M.barsRejectSecrets = true
+    eq(Gauge(ns, "nameplate1"), nil, "no gauge for a threat the bar cannot take")
+    eq(ns.Aggro.fault, nil, "the gauge is not switched off for it")
+    ok(string.find(ns.Aggro.Status(), "threat refused", 1, true), "the status line says so")
+    M.barsRejectSecrets = false
+    M.secret.threat = false
+
+    -- Back to plain values the first bar carries the colour again.
+    plate.threat = 10
+    eq(Gauge(ns, "nameplate1").colour, "far", "plain again")
+    -- The mob stops fighting: the distance again.
+    plate.combat, plate.threat, plate.distance = false, nil, 40
+    gauge = Gauge(ns, "nameplate1")
+    eq(gauge.label .. " " .. gauge.colour, "20 far", "before the pull again")
+    eq(gauge.base._value, 100, "a full bar")
+    NoErrors(ns)
+end)
+
+test("aggro: beside the health bar of MF Nameplates, of the game, or on the plate", function()
+    local ns = Start()
+    local plate = M.AddPlate("nameplate1").frame
+    local gauge = Gauge(ns, "nameplate1")
+    eq(gauge._point[2], plate, "no health bar known: the plate itself")
+    eq(gauge._point[1] .. " " .. gauge._point[3], "LEFT RIGHT", "to the right")
+
+    -- The game's own nameplate.
+    plate.UnitFrame = CreateFrame("Frame", nil, plate)
+    plate.UnitFrame.healthBar = CreateFrame("StatusBar", nil, plate.UnitFrame)
+    eq(Gauge(ns, "nameplate1")._point[2], plate.UnitFrame.healthBar, "the game's health bar")
+    ok(string.find(ns.Aggro.Status(), "the game's nameplates", 1, true), ns.Aggro.Status())
+
+    -- MF Nameplates makes its frame a moment later and parks the game's under a hidden one.
+    local parked = CreateFrame("Frame")
+    parked:Hide()
+    plate.UnitFrame:SetParent(parked)
+    plate.MFFrame = CreateFrame("Frame", nil, plate)
+    plate.MFFrame.health = CreateFrame("StatusBar", nil, plate.MFFrame)
+    gauge = Gauge(ns, "nameplate1")
+    eq(gauge._point[2], plate.MFFrame.health, "the health bar of MF Nameplates")
+    eq(gauge._parent, plate, "the gauge is still a frame of its own on the plate")
+    eq(plate.MFFrame.health._children[1], nil, "nothing was put into the other addon's frames")
+    ok(string.find(ns.Aggro.Status(), "MF Nameplates", 1, true), ns.Aggro.Status())
+
+    -- The other side.
+    ns.db.aggro.side = "left"
+    ns.Fire("SETTINGS")
+    gauge = Gauge(ns, "nameplate1")
+    eq(gauge._point[1] .. " " .. gauge._point[3], "RIGHT LEFT", "to the left")
+    eq(gauge._point[2], plate.MFFrame.health, "of the same bar")
+
+    -- That addon hides its frame for this mob: back to the plate.
+    plate.MFFrame:Hide()
+    eq(Gauge(ns, "nameplate1")._point[2], plate, "neither bar is on screen")
+    -- A frame an addon may not touch is left alone.
+    plate.MFFrame:Show()
+    plate.MFFrame.health._forbidden = true
+    eq(Gauge(ns, "nameplate1")._point[2], plate, "a forbidden bar")
+    NoErrors(ns)
+end)
+
+test("aggro: the settings, the tab and /rh aggro", function()
+    local ns = Start()
+    local plate = M.AddPlate("nameplate1", { distance = 40 })
+    ok(Gauge(ns, "nameplate1"), "on at first")
+    SlashCmdList.ROGUEHELPER("aggro off")
+    eq(ns.db.aggro.enabled, false, "/rh aggro off")
+    eq(Gauge(ns, "nameplate1"), nil, "no gauge")
+    ok(Chat("aggro gauge: off"), "said in chat")
+    SlashCmdList.ROGUEHELPER("aggro on")
+    ok(Gauge(ns, "nameplate1"), "/rh aggro on")
+    ok(Chat("aggro gauge: on 1 of 1 nameplates"), "said in chat")
+    SlashCmdList.ROGUEHELPER("status")
+    ok(Chat("aggro gauge: on 1 of 1 nameplates"), "/rh status")
+
+    SlashCmdList.ROGUEHELPER("aggro")
+    eq(RogueHelperOptions:IsShown(), true, "/rh aggro opens the window")
+    ok(TextShown("A small bar with a number on the nameplates of enemies"), "the Aggro tab")
+    ok(TextShown("aggro gauge: on 1 of 1 nameplates"), "the state on the tab")
+    local checks = Widgets("CheckButton")
+    eq(#checks, 6, "four ticks and two sides")
+    local function Setting(key)
+        for i = 1, #checks do
+            if checks[i].key == key then return checks[i] end
+        end
+        error("no setting " .. key)
+    end
+    for _, key in ipairs({ "enabled", "pull", "threat", "number" }) do
+        eq(Setting(key):GetChecked(), true, key .. " is ticked")
+    end
+    Setting("number"):Click()
+    eq(ns.db.aggro.number, false, "the number unticked")
+    eq(Gauge(ns, "nameplate1").label, "", "a bar with no number")
+    Setting("number"):Click()
+    eq(Gauge(ns, "nameplate1").label, "20", "and back")
+
+    -- The correction moves every number.
+    ButtonNamed("+"):Click()
+    ButtonNamed("+"):Click()
+    eq(ns.db.aggro.yards, 2, "two yards more")
+    eq(Gauge(ns, "nameplate1").label, "22", "the number follows")
+    ButtonNamed("-"):Click()
+    eq(Gauge(ns, "nameplate1").label, "21", "one back")
+
+    -- The side.
+    for i = 1, #checks do
+        if checks[i].choice and checks[i].choice.key == "left" then checks[i]:Click() end
+    end
+    eq(ns.db.aggro.side, "left", "left of the health bar")
+    eq(Gauge(ns, "nameplate1")._point[1], "RIGHT", "the gauge moved")
+
+    -- Each half has its own tick.
+    Setting("pull"):Click()
+    eq(Gauge(ns, "nameplate1"), nil, "nothing before the pull")
+    M.group = "party"
+    plate.combat, plate.threat = true, 50
+    eq(Gauge(ns, "nameplate1").label, "50%", "the threat is still shown")
+    Setting("threat"):Click()
+    eq(Gauge(ns, "nameplate1"), nil, "nor the threat")
+    Setting("threat"):Click()
+    Setting("enabled"):Click()
+    eq(Gauge(ns, "nameplate1"), nil, "the whole gauge off")
+
+    -- /rh reset brings the first choices back; the whole addon off hides the gauge too.
+    SlashCmdList.ROGUEHELPER("reset")
+    eq(ns.db.aggro.yards .. " " .. ns.db.aggro.side, "0 right", "after /rh reset")
+    ok(Gauge(ns, "nameplate1"), "on again")
+    ns.db.enabled = false
+    ns.Fire("SETTINGS")
+    eq(Gauge(ns, "nameplate1"), nil, "the addon is switched off")
+    NoErrors(ns)
+end)
+
+test("aggro: a fault switches the gauge off and nothing else", function()
+    local ns = Start()
+    M.AddPlate("nameplate1")
+    ok(Gauge(ns, "nameplate1"), "a gauge")
+    -- A plate of a kind the addon did not expect.
+    local odd = CreateFrame("Frame", nil, UIParent)
+    odd.GetFrameLevel = function() error("no level on this plate") end
+    M.AddPlate("nameplate2", { frame = odd })
+    M.Advance(1)
+    ok(string.find(ns.Aggro.fault, "no level on this plate", 1, true), "the fault is kept")
+    eq(Printed("the aggro gauge met a fault and is off until the next /reload"), 1, "said once")
+    eq(M.EffectiveShown(ns.Aggro.GaugeOf("nameplate1")), false, "every gauge is hidden")
+    ok(string.find(ns.Aggro.Status(), "off after a fault", 1, true), "the status says so")
+    M.AddPlate("nameplate3")
+    M.Advance(1)
+    eq(ns.Aggro.GaugeOf("nameplate3"), nil, "no more work on plates")
+    eq(Printed("the aggro gauge met a fault"), 1, "still said once")
+    -- The rest of the addon goes on.
+    Tick()
+    ok(#VisibleIcons() > 0, "the icon still shows an ability")
+    SlashCmdList.ROGUEHELPER("aggro")
+    ok(TextShown("off after a fault"), "the tab opens and tells")
+    eq(ns.Display.lastError, nil, "no fault of the display")
+end)
+
+test("aggro: a game with no nameplates for addons", function()
+    local keep = C_NamePlate
+    C_NamePlate = nil
+    local ns = Start()
+    C_NamePlate = keep
+    M.AddPlate("nameplate1")
+    M.Advance(1)
+    eq(ns.Aggro.GaugeOf("nameplate1"), nil, "nothing is drawn")
+    ok(string.find(ns.Aggro.Status(), "tells addons nothing about nameplates", 1, true), ns.Aggro.Status())
     NoErrors(ns)
 end)
 

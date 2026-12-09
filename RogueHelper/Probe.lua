@@ -336,6 +336,28 @@ local function Sample(label, quiet)
     add("target GUID", okGuid and Kind(guid) or "ERROR")
     add("target classification", Read(UnitClassification, "target"))
     add("target level", Read(UnitLevel, "target"))
+    -- For the aggro gauge: what it reads about a mob, here the target.
+    add("player level", Read(UnitLevel, "player"))
+    add("target reaction", Read(UnitReaction, "target", "player"))
+    add("target in combat", Read(UnitAffectingCombat, "target"))
+    add("threat on target (tanking | status | percent | raw)", Read(UnitDetailedThreatSituation, "player", "target"))
+    add("threat situation", Read(UnitThreatSituation, "player", "target"))
+    if ns.Aggro then
+        local okAggro, problem = pcall(function()
+            add("range checks on target (yards=answer)", ns.Aggro.Answers("target"))
+            local low, high = ns.Aggro.Distance("target")
+            add("distance to target", low and (low .. " to " .. tostring(high or "beyond every check")) or "not known")
+            local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
+            if type(plate) == "table" then
+                local _, whose = ns.Aggro.Anchor(plate)
+                add("target nameplate", "there, gauge beside the health bar of " .. tostring(whose))
+            else
+                add("target nameplate", "none")
+            end
+            add("aggro gauge", ns.Aggro.Status())
+        end)
+        if not okAggro then add("aggro gauge", "ERROR: " .. Describe(problem)) end
+    end
     -- For the fight-length rules: the group, the death of the target, what was learned.
     add("IsInGroup", Read(IsInGroup))
     add("IsInRaid", Read(IsInRaid))

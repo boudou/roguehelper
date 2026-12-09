@@ -4,7 +4,7 @@
 local ADDON, ns = ...
 
 ns.ADDON = ADDON
-ns.VERSION = "0.6.10"
+ns.VERSION = "0.7.0"
 ns.UNKNOWN_ICON = 134400 -- the red question mark; a macro with it takes its icon from #showtooltip
 
 -- The game hides some combat values from addons ("secret" values). A secret may
@@ -279,6 +279,11 @@ local DEFAULTS = {
         point = "CENTER", relPoint = "CENTER", x = ns.MIDDLE.poisons[1], y = ns.MIDDLE.poisons[2],
     },
     minimap = { shown = true, angle = 200 },
+    -- The gauge on enemy nameplates (Aggro.lua). pull: before a mob fights, the
+    -- distance at which it notices the player. threat: in a group, the player's
+    -- threat on a mob that fights. number: the yards or the percent above the bar.
+    -- yards: the player's correction of that distance. side: of the health bar.
+    aggro = { enabled = true, pull = true, threat = true, number = true, side = "right", yards = 0 },
     -- The "Bars and keys" tab, per talent group: skip[group][line] = true when the
     -- player unticked the line, mine[group][line] = what the player keeps on that button.
     layout = { skip = {}, mine = {} },
