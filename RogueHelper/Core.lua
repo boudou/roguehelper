@@ -4,7 +4,7 @@
 local ADDON, ns = ...
 
 ns.ADDON = ADDON
-ns.VERSION = "0.6.8"
+ns.VERSION = "0.6.9"
 ns.UNKNOWN_ICON = 134400 -- the red question mark; a macro with it takes its icon from #showtooltip
 
 -- The game hides some combat values from addons ("secret" values). A secret may
@@ -267,13 +267,15 @@ local DEFAULTS = {
         clock = false,   -- the seconds of the fight and its expected length, under the icon
         point = "CENTER", relPoint = "CENTER", x = ns.MIDDLE.icon[1], y = ns.MIDDLE.icon[2],
     },
-    -- The two weapon buttons (Poisons.lua): what each hand gets, and where they sit.
+    -- The weapon buttons (Poisons.lua): what each hand gets, and where they sit.
     -- main / off: a plain click. mainShift, mainCtrl ...: the click with that key held.
+    -- stones: a second button for each hand, for its stone; mainStone, offStone: which.
     -- confirm: also press "Yes" when the game asks before replacing what is on the weapon.
     poisons = {
         shown = true, locked = true, size = 32, confirm = true,
         main = "instant", off = "deadly",
         mainShift = "none", offShift = "none", mainCtrl = "none", offCtrl = "none",
+        stones = true, mainStone = "sharpening", offStone = "sharpening",
         point = "CENTER", relPoint = "CENTER", x = ns.MIDDLE.poisons[1], y = ns.MIDDLE.poisons[2],
     },
     minimap = { shown = true, angle = 200 },

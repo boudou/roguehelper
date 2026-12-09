@@ -164,7 +164,7 @@ local function CoatingLines(slot)
         .. (#kept > 0 and table.concat(kept, " ; ") or "none")
 end
 
--- A click on one of the two weapon buttons (Poisons.lua): what the click was
+-- A click on one of the weapon buttons (Poisons.lua): what the click was
 -- set to, and what the bags and the weapons said before and five seconds
 -- after (putting a poison on takes three). A count that went down means the
 -- click used the item, whatever the game tells about the weapon.
@@ -182,6 +182,8 @@ local function WeaponPress(button, mouse, down)
     if IsControlKeyDown and IsControlKeyDown() then keys[#keys + 1] = "ctrl" end
     if IsAltKeyDown and IsAltKeyDown() then keys[#keys + 1] = "alt" end
     local way = (#keys == 1 and keys[1] ~= "alt") and keys[1] or "click"
+    -- A stone button does the same at every click.
+    if button.stone then way = "stone" end
     local kind = P.Choice(hand, way)
     local item = P.Best(kind)
     local countOf = (C_Item and C_Item.GetItemCount) or GetItemCount
@@ -189,7 +191,7 @@ local function WeaponPress(button, mouse, down)
         return item and Read(countOf, item.id) or "-"
     end
     local text = string.gsub(P.MacroText(hand, way), "\n", " ; ")
-    local line = Stamp() .. " " .. hand.key .. " hand, " .. tostring(mouse)
+    local line = Stamp() .. " " .. hand.key .. " hand" .. (button.stone and " stone" or "") .. ", " .. tostring(mouse)
         .. ", keys " .. (#keys > 0 and table.concat(keys, "+") or "none")
         .. ", choice " .. kind .. ", item " .. (item and tostring(item.id) or "none found")
         .. ", text [" .. text .. "], in combat " .. tostring(InCombatLockdown() and true or false)
@@ -210,7 +212,7 @@ end
 -- Listens on the weapon buttons once they exist. A listener changes nothing.
 local watched = {}
 local function WatchWeaponButtons()
-    for _, name in ipairs({ "RogueHelperPoisonMain", "RogueHelperPoisonOff" }) do
+    for _, name in ipairs({ "RogueHelperPoisonMain", "RogueHelperPoisonOff", "RogueHelperStoneMain", "RogueHelperStoneOff" }) do
         local button = _G[name]
         if button and not watched[name] and button.HookScript then
             watched[name] = true
@@ -306,7 +308,7 @@ local function Sample(label, quiet)
     add("target health", Read(UnitHealth, "target"))
     add("target health max", Read(UnitHealthMax, "target"))
     add("target health percent", Read(UnitHealthPercent, "target", true, scaleTo100))
-    -- What the two weapon buttons read (Poisons.lua): for each hand has / milliseconds / charges / ID.
+    -- What the weapon buttons read (Poisons.lua): for each hand has / milliseconds / charges / ID.
     add("GetWeaponEnchantInfo", WeaponsNow())
     add("weapon tooltip, main hand", CoatingLines(16))
     add("weapon tooltip, off hand", CoatingLines(17))
@@ -324,6 +326,10 @@ local function Sample(label, quiet)
                 clicks[#clicks + 1] = hand.key .. " " .. way.key .. "=" .. ns.Poisons.Choice(hand, way.key)
             end
         end
+        for _, hand in ipairs(ns.Poisons.HANDS) do
+            clicks[#clicks + 1] = hand.key .. " stone=" .. ns.Poisons.Choice(hand, "stone")
+        end
+        clicks[#clicks + 1] = "stone buttons " .. (ns.db.poisons.stones and "shown" or "not shown")
         add("poison clicks", table.concat(clicks, ", "))
     end
     local okGuid, guid = pcall(UnitGUID, "target")

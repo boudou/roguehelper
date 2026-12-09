@@ -90,7 +90,7 @@ for _, name in ipairs({
     "SetAllPoints", "SetSize", "SetWidth", "SetHeight", "ClearAllPoints", "EnableMouse", "SetFrameStrata",
     "SetMovable", "SetClampedToScreen", "RegisterForDrag", "StartMoving", "StopMovingOrSizing",
     "RegisterForClicks", "SetHighlightTexture", "LockHighlight", "UnlockHighlight", "SetTexCoord",
-    "SetSpacing",
+    "SetSpacing", "SetClampRectInsets",
 }) do
     methods[name] = Noop
 end
@@ -757,13 +757,26 @@ local function TakeOne(itemID)
     return false
 end
 
--- What sits on the weapons: M.coats[16 or 17] = { item = item ID, expires = time, charges = n }.
--- M.secret.coats hides it.
+-- What sits on the weapons. A weapon carries a poison and a stone together on
+-- this game: M.coats[16 or 17] = { item = item ID, expires = time, charges = n }
+-- is the poison, M.stones[16 or 17] the stone (no charges). M.secret.coats
+-- hides both. The game's own call tells one thing for a weapon: the poison
+-- when both are on (click log of 2026-12-09).
+local function Coat(list, slot)
+    local coat = list[slot]
+    if coat and coat.expires <= M.time then list[slot], coat = nil, nil end
+    return coat
+end
+-- An item is a poison when its name says so, else a stone.
+local function IsPoison(itemID)
+    local item = M.items[itemID]
+    return item ~= nil and string.find(string.lower(item.name), "poison", 1, true) ~= nil
+end
 function GetWeaponEnchantInfo()
     local values = {}
     for i, slot in ipairs({ 16, 17 }) do
-        local coat = M.coats[slot]
-        if coat and coat.expires <= M.time then M.coats[slot], coat = nil, nil end
+        local stone = Coat(M.stones, slot)
+        local coat = Coat(M.coats, slot) or stone
         local first = (i - 1) * 4
         values[first + 1] = coat ~= nil
         values[first + 2] = coat and math.floor((coat.expires - M.time) * 1000) or 0
@@ -795,16 +808,26 @@ function IsShiftKeyDown() return M.held == "shift" end
 function IsControlKeyDown() return M.held == "ctrl" end
 function IsAltKeyDown() return M.held == "alt" end
 
--- What the tooltip of a worn weapon tells: its own lines, and one line for
--- what is on it. M.secret.coats hides the texts.
+-- What the tooltip of a worn weapon tells: its own lines, then a line for the
+-- stone and a line for the poison, worded as the game does (click log of
+-- 2026-12-09): "Sharpened +6 (30 min)" and "Instant Poison V (30 min)
+-- (150 |4Charge:Charges;)". "Weighted" for a weightstone is a guess.
+-- M.secret.coats hides the texts.
 C_TooltipInfo = {
     GetInventoryItem = function(_, slot)
         if not M.weapons[slot] then return nil end
         local lines = { { leftText = "A weapon" }, { leftText = "Speed 1.80" } }
-        local coat = M.coats[slot]
-        if coat and coat.expires > M.time then
-            local minutes = math.ceil((coat.expires - M.time) / 60)
-            lines[#lines + 1] = { leftText = "Coating " .. coat.item .. " (" .. minutes .. " min)" }
+        local function Left(coat)
+            return " (" .. math.ceil((coat.expires - M.time) / 60) .. " min)"
+        end
+        local stone, coat = Coat(M.stones, slot), Coat(M.coats, slot)
+        if stone then
+            local item = M.items[stone.item]
+            local word = (item and string.find(item.name, "eightstone", 1, true)) and "Weighted" or "Sharpened"
+            lines[#lines + 1] = { leftText = word .. " +" .. (item and item.level or 1) .. Left(stone) }
+        end
+        if coat then
+            lines[#lines + 1] = { leftText = M.items[coat.item].name .. Left(coat) .. " (" .. coat.charges .. " |4Charge:Charges;)" }
         end
         if M.secret.coats then
             for i = 1, #lines do lines[i].leftText = M.Secret(lines[i].leftText) end
@@ -835,14 +858,15 @@ Act = function(button, modifier, mouse)
     local slot = tonumber(string.match(text, "/use (%d+)%s*\n") or string.match(text, "/use (%d+)%s*$"))
     if not itemID or not slot then return "nothing" end
     if not M.weapons[slot] then return "no weapon" end
-    -- The game asks before it replaces what is on the weapon.
-    if M.coats[slot] and M.coats[slot].expires > M.time
-        and not string.find(text, "/click StaticPopup1Button1", 1, true) then
+    -- The game asks before it replaces what is on the weapon. That it asks
+    -- only about the same thing (a poison for a poison) is a guess.
+    local list = IsPoison(itemID) and M.coats or M.stones
+    if Coat(list, slot) and not string.find(text, "/click StaticPopup1Button1", 1, true) then
         M.popup = true
         return "asked"
     end
     if not TakeOne(itemID) then return "no item" end
-    M.coats[slot] = { item = itemID, expires = M.time + 1800, charges = 60 }
+    list[slot] = { item = itemID, expires = M.time + 1800, charges = list == M.coats and 60 or 0 }
     M.Fire("BAG_UPDATE_DELAYED")
     M.Fire("UNIT_INVENTORY_CHANGED", "player")
     return "applied"
@@ -1037,7 +1061,7 @@ function M.Reset()
     M.auras, M.auraMode = { player = {}, target = {} }, "shown"
     M.talents, M.talentsReadable = {}, true
     M.weapons = {}
-    M.bags, M.items, M.coats, M.popup, M.bagsHidden = {}, {}, {}, false, false
+    M.bags, M.items, M.coats, M.stones, M.popup, M.bagsHidden = {}, {}, {}, {}, false, false
     -- Fonts: files the game refuses, and a game that does not know the "SLUG" flag.
     M.badFonts, M.noSlug = {}, false
     -- The screen in pixels and the scale of the UI: one unit is 768 / height / scale pixels.

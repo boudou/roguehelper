@@ -4,8 +4,34 @@ The offline tests run against a model of the game. These are the things that mod
 only guess at, grouped by the version that brought them. If you try one, an issue with
 what you saw is welcome, also when it simply worked.
 
-How to record what the game does: see "Testing in game" in the README (`/rprobe`, then
-`/reload`).
+How to record what the game does: `/rprobe`, then `/reload`; the wiki's
+[Troubleshooting](https://github.com/boudou/roguehelper/wiki/Troubleshooting#record-what-the-game-does)
+page has the steps.
+
+## 0.6.9
+
+Seen in a click log before this version: a click applies, a poison and a stone sit on
+one weapon together, and the weapon's tooltip names both. New and not seen:
+
+- Are there four weapon buttons, the two for the stones to the right of the two you had,
+  and did the first two stay exactly where you had put them?
+- Can all four be dragged by the strip above them, and can none of them leave the
+  screen (drag them to the right edge)?
+- With a poison and a stone on a weapon: does the first button show the poison's time
+  and charges and the stone button the stone's time? Does each say a red "none" when
+  only its own part is missing?
+- Does the mouseover name both ("On the weapon now: Instant Poison V, 29m left, 150
+  charges" and "On the weapon now: Sharpened +6, 29m left"), and say "No stone on the
+  weapon now" when a stone is chosen and not on?
+- Untick "Show sharpening stones" on the Poisons tab: do the two stone buttons go, and
+  come back with the tick? In a fight the change should wait for the end of the fight.
+- A stone button with a poison already on the weapon: does the game ask a question, and
+  is the poison still on afterwards? And the other way round?
+- In a fight, with something on the weapons: do the buttons still tell the time, or does
+  the mouseover say "The game does not tell what is on the weapon now"?
+- A weightstone on a mace or fist weapon: what does the weapon's tooltip call it? (The
+  addon reads any line of the form `Name (30 min)`; the word itself is not known.)
+- Four buttons in a row in the three looks: are the small texts readable?
 
 ## 0.6.8
 
@@ -77,7 +103,9 @@ To try (`/reload` is enough):
 1. Hold the mouse over each weapon button. Does it list the three clicks as you set them,
    with the missing one in red?
 2. Out of combat click each weapon button once: a plain click, then Shift + click, then
-   Ctrl + click if it has a choice. Wait five seconds after each click.
+   Ctrl + click if it has a choice. Wait five seconds after each click. (Seen on
+   2026-12-09 for the plain click and Shift + click: both apply. Ctrl + click is still
+   to try.)
 3. Type `/rprobe`, then `/reload`. The saved file then holds one line for each click
    (`RogueProbeDB.weapons`): the choice, the item found, the text the button ran, how many
    you carried before and after, what the game said was on the weapons before and after,
@@ -91,10 +119,13 @@ To try. After 0.6.0 is running, `/reload` is enough for 0.6.1.
    (Display tab, Poisons tab) and drag them where they belong.
 2. With poisons in the bags, click each button: does the poison go on that weapon, and do
    the time and the count on the button follow? If a button shows a red 0 although you
-   carry that poison: `/rprobe`, then `/reload`.
+   carry that poison: `/rprobe`, then `/reload`. (Seen on 2026-12-09: the poison goes on
+   and the count drops by one.)
 3. Click again while a poison is on: is it replaced without a question?
 4. `/rh poisons`: tick a sharpening stone under "Ctrl" for a hand, then Ctrl + click its
    button with a poison already on. Are both on the weapon, and what does the button show?
+   (Seen on 2026-12-09: both are on. The game's call then tells only the poison, which is
+   why 0.6.9 reads the weapon's tooltip and gives the stone a button of its own.)
 5. Open the Macros tab after a fresh login: it should no longer say "differs" for macros
    you did not change. If it does, `/rprobe`, then `/reload`.
 6. Display tab: tick "Fight clock under the icon" and watch it in a fight.

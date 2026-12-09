@@ -4,6 +4,22 @@ Notable changes to Rogue Helper. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.6.9] - 2026-12-09
+
+`/reload` is enough.
+
+### Added
+
+- Four weapon buttons instead of two: each weapon has a second button for its stone, to the right of the two that were there. On this game a weapon carries a poison and a stone together, and one picture could show only one of them. The first button of a hand shows the poison (time, charges, how many you carry), the stone button the stone. The first two buttons stay where you put them.
+- "Show sharpening stones" on the Poisons tab switches the two stone buttons on or off (on at first). The tab has a column "stone" for each hand: nothing, a sharpening stone or a weightstone.
+- The mouseover of a weapon button names what is on the weapon: "On the weapon now: Instant Poison V, 29m left, 150 charges" and "On the weapon now: Sharpened +6, 29m left", and "No stone on the weapon now" or "No poison on the weapon now" when one you chose is missing.
+
+### Changed
+
+- What is on a weapon is read from the weapon's tooltip as well as from the game's call. The call tells one thing on a weapon, and with a poison and a stone on it that is the poison; the tooltip names both. Seen in a click log: a click applies, and Shift + click too.
+- A red "none" on a button now means that the button's own part, the poison or the stone, is not on the weapon.
+- The README is short: what the addon is, how to install it, and where to read on. The details are on the wiki, which has a new Status page.
+
 ## [0.6.8] - 2026-12-08
 
 `/reload` is enough.
@@ -123,7 +139,8 @@ The first version in this repository. Everything before it was built in December
 - The settings window with a minimap button, the macro writer, `/rprobe`.
 - `RH Ghostly` as a cast sequence; Preparation as its own setting.
 
-[Unreleased]: https://github.com/boudou/roguehelper/compare/v0.6.8...HEAD
+[Unreleased]: https://github.com/boudou/roguehelper/compare/v0.6.9...HEAD
+[0.6.9]: https://github.com/boudou/roguehelper/compare/v0.6.8...v0.6.9
 [0.6.8]: https://github.com/boudou/roguehelper/compare/v0.6.7...v0.6.8
 [0.6.7]: https://github.com/boudou/roguehelper/compare/v0.6.6...v0.6.7
 [0.6.6]: https://github.com/boudou/roguehelper/compare/v0.6.5...v0.6.6

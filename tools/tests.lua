@@ -1865,7 +1865,7 @@ test("display: the look - classic, modern and like EllesmereUI", function()
     eq(Widgets("CheckButton")[8]:GetChecked(), false, "Classic is not")
     Tick()
     parts = LookParts()
-    eq(#parts.weaponEdges, 8, "modern: four edges around each weapon button")
+    eq(#parts.weaponEdges, 16, "modern: four edges around each of the four weapon buttons")
     ok(#parts.iconEdges >= 4, "modern: an edge around the icon's picture")
     for _, text in ipairs(parts.weaponTexts) do
         eq(text._font and text._font[1], "Fonts\\FRIZQT__.TTF", "modern: the standard font")
@@ -1874,7 +1874,7 @@ test("display: the look - classic, modern and like EllesmereUI", function()
     for _, text in ipairs(parts.iconTexts) do ok(text._font, "modern: every text of the icon") end
     -- Far from classic: a light line inside the dark rim, and bigger text.
     local onWeapons, onIcon = parts.Lines(0.85)
-    eq(onWeapons, 8, "modern: a light line inside each weapon button's rim")
+    eq(onWeapons, 16, "modern: a light line inside each weapon button's rim")
     ok(onIcon >= 4, "modern: and inside the icon's")
     ok(parts.weaponTexts[1]._font[2] >= 11, "modern: bigger text than the game's small font")
     eq(ns.LookLine(), "look: Modern - font FRIZQT__.TTF, OUTLINE", "the status line")
@@ -1905,10 +1905,10 @@ test("display: the look - classic, modern and like EllesmereUI", function()
         if text._textColor and text._textColor[2] == 0.82 then coloured = coloured + 1 end
     end
     eq(coloured, 1, "the fight clock has the accent colour")
-    eq((parts.Lines(0.82)), 8, "the line inside the rim has the accent colour")
+    eq((parts.Lines(0.82)), 16, "the line inside the rim has the accent colour")
     eq((parts.Lines(0.85)), 0, "and no light line is left")
     eq(ns.LookLine(), "look: Like EllesmereUI - font Expressway.ttf, OUTLINE, SLUG", "the status line")
-    eq(#parts.weaponEdges, 8, "the edges stay")
+    eq(#parts.weaponEdges, 16, "the edges stay")
 
     -- A game that does not take that outline flag: a plain outline. A font file
     -- the game cannot load: the game's own font object.
@@ -1940,7 +1940,7 @@ test("display: the look - classic, modern and like EllesmereUI", function()
     eq(InCombatLockdown(), true, "still in the fight")
     ns.db.look = "modern"
     ns.Fire("SETTINGS")
-    eq(#LookParts().weaponEdges, 8, "changed in a fight")
+    eq(#LookParts().weaponEdges, 16, "changed in a fight")
     ButtonNamed("Reset all settings"):Click()
     eq(ns.db.look, "classic", "the look after a reset")
     NoErrors(ns)
@@ -3247,7 +3247,9 @@ test("poisons: the best rank in the bags goes on the button of its hand", functi
     local texts = PoisonTexts()
     ok(texts["29m"] and texts["60"] and texts["2"], "time, charges and count on the button")
     eq(table.concat(P.Describe(main), " "),
-        "A click puts Instant Poison VI on the weapon (2 in the bags). On the weapon now: 29m left, 60 charges.", "in words")
+        "A click puts Instant Poison VI on the weapon (2 in the bags). "
+        .. "Stone button: no Sharpening stone (edged weapons) in the bags. "
+        .. "On the weapon now: Instant Poison VI, 29m left, 60 charges. No stone on the weapon now.", "in words")
     -- The time runs down by itself.
     M.Advance(1500)
     ok(PoisonTexts()["|cffffd2004m|r"], "under five minutes in yellow")
@@ -3380,8 +3382,10 @@ test("poisons: hidden values about the weapons cause no error", function()
     eq(M.Press(RogueHelperPoisonMain), "applied", "a click")
     M.Advance(3)
     eq(P.Coating(P.HANDS[1]), nil, "the game does not tell")
-    eq(P.Describe(P.HANDS[1])[2], "The game does not tell what is on the weapon now.", "in words")
-    ok(not PoisonTexts()["29m"], "no time is shown")
+    eq(P.OnWeapon(P.HANDS[1]), nil, "nor does the tooltip")
+    local words = P.Describe(P.HANDS[1])
+    eq(words[#words], "The game does not tell what is on the weapon now.", "in words")
+    ok(not PoisonTexts()["29m"] and not PoisonTexts()["|cffff4040none|r"], "no time and no \"none\" is shown")
     Fight()
     M.Advance(3)
     SlashCmdList.ROGUEPROBE("")
@@ -3405,7 +3409,7 @@ test("probe: a click on a weapon button is written down", function()
         "what the click was set to: " .. line)
     ok(string.find(line, "carried 3 -> 2", 1, true), "the count before and after: " .. line)
     ok(string.find(line, "weapons false | 0 | 0 | nil | false | 0 | 0 | nil -> true | ", 1, true), "the weapons before and after: " .. line)
-    ok(string.find(line, "tooltip after: 3 lines, 0 hidden, about a coating: Coating 8928 (30 min)", 1, true),
+    ok(string.find(line, "tooltip after: 3 lines, 0 hidden, about a coating: Instant Poison VI (30 min) (60 |4Charge:Charges;)", 1, true),
         "the tooltip line about the poison: " .. line)
 
     P.Choose(P.HANDS[2], "deadly", "shift")
@@ -3422,8 +3426,20 @@ test("probe: a click on a weapon button is written down", function()
         "a click that does nothing is a line too: " .. RogueProbeDB.weapons[3])
 
     SlashCmdList.ROGUEPROBE("")
-    ok(string.find(SampleText("out of combat"), "weapon tooltip, off hand = 3 lines, 0 hidden, about a coating: Coating 2892 (", 1, true),
+    ok(string.find(SampleText("out of combat"), "weapon tooltip, off hand = 3 lines, 0 hidden, about a coating: Deadly Poison (", 1, true),
         "the sample has the tooltip lines")
+    ok(string.find(SampleText("out of combat"), "off ctrl=none, main stone=sharpening, off stone=sharpening, stone buttons shown", 1, true),
+        "and the stone buttons")
+
+    -- A stone button is listened to as well.
+    M.Give(2863, 8, "Coarse Sharpening Stone", 15)
+    M.Advance(1)
+    eq(M.Press(RogueHelperStoneMain, "shift"), "applied", "a click on the stone button")
+    M.Advance(6)
+    local stone = RogueProbeDB.weapons[4]
+    ok(stone and string.find(stone, "main hand stone, LeftButton, keys shift, choice sharpening, item 2863", 1, true),
+        "the stone button's click: " .. tostring(stone))
+    ok(string.find(stone, "about a coating: Sharpened +15 (30 min) ; Instant Poison VI (", 1, true), "both lines of the tooltip: " .. stone)
     NoErrors(ns)
 end)
 
@@ -3432,25 +3448,40 @@ test("options: the poisons tab", function()
     SlashCmdList.ROGUEHELPER("poisons")
     eq(RogueHelperOptions:IsShown(), true, "/rh poisons opens the window")
     ok(TextShown("3 x Instant Poison VI"), "what the bags hold")
-    ok(TextShown("Main hand:|r A click puts Instant Poison VI on the weapon (3 in the bags). Nothing is on the weapon now."),
+    ok(TextShown("Main hand:|r A click puts Instant Poison VI on the weapon (3 in the bags). "
+        .. "Stone button: no Sharpening stone (edged weapons) in the bags. Nothing is on the weapon now."),
         "the hands in words")
     local checks = Widgets("CheckButton")
-    -- Three settings, then two boxes (main hand, off hand) for each kind.
-    -- Three settings, then for each kind six boxes: main hand click, Shift, Ctrl, off hand click, Shift, Ctrl.
-    eq(#checks, 3 + 6 * #ns.Poisons.KINDS, "check boxes")
-    eq(checks[10]:GetChecked(), true, "Instant Poison is ticked for the main hand")
-    eq(checks[19]:GetChecked(), true, "Deadly Poison is ticked for the off hand")
-    eq(checks[8]:GetChecked(), true, "nothing on Shift for the off hand")
-    checks[22]:Click()
+    -- Four settings. Then for each kind and each hand a box for the click, for
+    -- Shift and for Ctrl, and a box for the hand's stone button on the lines
+    -- "Nothing" and the two stones.
+    eq(#checks, 4 + 6 * #ns.Poisons.KINDS + 2 * 3, "check boxes")
+    local function Setting(key)
+        for i = 1, #checks do
+            if checks[i].key == key then return checks[i] end
+        end
+        error("no setting " .. key)
+    end
+    local function Pick(hand, way, kind)
+        for i = 1, #checks do
+            local check = checks[i]
+            if check.kind and check.hand.key == hand and check.way.key == way and check.kind.key == kind then return check end
+        end
+        return nil
+    end
+    eq(Pick("main", "click", "instant"):GetChecked(), true, "Instant Poison is ticked for the main hand")
+    eq(Pick("off", "click", "deadly"):GetChecked(), true, "Deadly Poison is ticked for the off hand")
+    eq(Pick("off", "shift", "none"):GetChecked(), true, "nothing on Shift for the off hand")
+    Pick("main", "click", "wound"):Click()
     eq(ns.db.poisons.main, "wound", "Wound Poison for the main hand")
-    eq(checks[10]:GetChecked(), false, "one choice for a hand")
-    eq(checks[22]:GetChecked(), true, "the new choice is ticked")
-    checks[13]:Click()
+    eq(Pick("main", "click", "instant"):GetChecked(), false, "one choice for a hand")
+    eq(Pick("main", "click", "wound"):GetChecked(), true, "the new choice is ticked")
+    Pick("off", "click", "instant"):Click()
     eq(ns.db.poisons.off, "instant", "Instant Poison for the off hand")
-    checks[20]:Click()
+    Pick("off", "shift", "deadly"):Click()
     eq(ns.db.poisons.offShift, "deadly", "Deadly Poison for the off hand with Shift")
-    eq(checks[8]:GetChecked(), false, "one choice for a click")
-    eq(checks[13]:GetChecked(), true, "the plain click keeps its choice")
+    eq(Pick("off", "shift", "none"):GetChecked(), false, "one choice for a click")
+    eq(Pick("off", "click", "instant"):GetChecked(), true, "the plain click keeps its choice")
     ok(TextShown("Shift + click: Deadly Poison (4 in the bags)."), "said in words")
     eq(M.Press(RogueHelperPoisonOff, "shift"), "applied", "a click with Shift")
     M.Advance(0.5)
@@ -3459,12 +3490,30 @@ test("options: the poisons tab", function()
     M.Fire("UNIT_INVENTORY_CHANGED", "player")
     M.Advance(0.5)
     eq(RogueHelperPoisonOff._attributes.macrotext, "/use item:8928\n/use 17\n/click StaticPopup1Button1", "the button follows")
-    checks[3]:Click()
+
+    -- The stone buttons: a stone or nothing, and a tick that shows or hides them.
+    eq(Pick("main", "stone", "sharpening"):GetChecked(), true, "the sharpening stone at first")
+    eq(Pick("main", "stone", "instant"), nil, "no box for a poison on a stone button")
+    Pick("off", "stone", "weight"):Click()
+    eq(ns.db.poisons.offStone, "weight", "a weightstone for the off hand")
+    eq(Pick("off", "stone", "sharpening"):GetChecked(), false, "one choice for a stone button")
+    Pick("off", "stone", "none"):Click()
+    eq(ns.db.poisons.offStone, "none", "or nothing")
+    eq(M.EffectiveShown(RogueHelperStoneOff), true, "the stone buttons are shown")
+    Setting("stones"):Click()
+    eq(ns.db.poisons.stones, false, "the tick is stored")
+    eq(M.EffectiveShown(RogueHelperStoneOff), false, "two buttons again")
+    eq(M.EffectiveShown(RogueHelperPoisonOff), true, "the first two stay")
+    ok(not TextShown("Stone button:"), "the words follow")
+    Setting("stones"):Click()
+    eq(M.EffectiveShown(RogueHelperStoneOff), true, "and four")
+
+    Setting("confirm"):Click()
     eq(ns.db.poisons.confirm, false, "asking first")
-    checks[1]:Click()
+    Setting("shown"):Click()
     eq(RogueHelperPoisons:IsShown(), false, "the buttons are hidden")
-    checks[1]:Click()
-    checks[2]:Click()
+    Setting("shown"):Click()
+    Setting("locked"):Click()
     eq(ns.db.poisons.locked, false, "unlocked")
     ButtonNamed("+"):Click()
     eq(ns.db.poisons.size, 36, "size")
@@ -3475,7 +3524,7 @@ test("options: the poisons tab", function()
     eq(M.Press(RogueHelperPoisonOff), "applied", "a click")
     M.Advance(0.5)
     ok(TextShown("2 x Instant Poison VI"), "the count follows")
-    ok(TextShown("On the weapon now: 29m left, 60 charges."), "the weapon follows")
+    ok(TextShown("On the weapon now: Instant Poison VI, 29m left, 60 charges."), "the weapon follows, by name")
     NoErrors(ns)
 end)
 
@@ -3533,8 +3582,8 @@ test("poisons: the mouseover lists every click and what the bags lack", function
     M.Advance(2)
     local text = Hover(RogueHelperPoisonOff)
     ok(string.find(text, "Shift + click: Deadly Poison (1 in the bags)", 1, true), "the count follows: " .. text)
-    ok(string.find(text, "On the weapon now: 30m left, 60 charges", 1, true) or string.find(text, "On the weapon now: 29m left, 60 charges", 1, true),
-        "what is on the weapon: " .. text)
+    ok(string.find(text, "On the weapon now: Deadly Poison, 29m left, 60 charges\nNo stone on the weapon now", 1, true),
+        "what is on the weapon, and what is not: " .. text)
     M.weapons[17] = nil
     ok(string.find(Hover(RogueHelperPoisonOff), "No weapon in this hand.", 1, true), "no weapon")
     NoErrors(ns)
@@ -3567,14 +3616,16 @@ test("poisons: a click with Shift or Ctrl held has a choice of its own", functio
     eq(M.Press(RogueHelperPoisonOff, "shift"), "applied", "Shift + click")
     eq(M.coats[17].item, 2892, "Deadly Poison")
     eq(M.Press(RogueHelperPoisonOff, "ctrl"), "applied", "Ctrl + click")
-    eq(M.coats[17].item, 12404, "the stone")
+    eq(M.stones[17].item, 12404, "the stone")
+    eq(M.coats[17].item, 2892, "the poison stays under it")
     -- A click the addon gives no text of its own does what the plain click does.
     eq(M.Press(RogueHelperPoisonOff, "alt"), "applied", "Alt + click")
     eq(M.coats[17].item, 8928, "Instant Poison again")
     M.Advance(0.5)
     eq(table.concat(P.Describe(off), " "),
         "A click puts Instant Poison VI on the weapon (1 in the bags). Shift + click: Deadly Poison (3 in the bags). "
-        .. "Ctrl + click: Dense Sharpening Stone (6 in the bags). On the weapon now: 29m left, 60 charges.", "in words")
+        .. "Ctrl + click: Dense Sharpening Stone (6 in the bags). Stone button: Dense Sharpening Stone (6 in the bags). "
+        .. "On the weapon now: Instant Poison VI, 29m left, 60 charges. On the weapon now: Sharpened +45, 30m left.", "in words")
 
     -- With nothing on the plain click the picture is of the first click that has a choice.
     P.Choose(off, "none")
@@ -3600,6 +3651,146 @@ test("poisons: a click with Shift or Ctrl held has a choice of its own", functio
     M.Advance(0.5)
     eq(ns.db.poisons.offShift .. " " .. ns.db.poisons.offCtrl, "none none", "after /rh reset")
     eq(RogueHelperPoisonOff._attributes["shift-macrotext1"], "", "the button after /rh reset")
+    NoErrors(ns)
+end)
+
+test("poisons: a stone button for each hand, and what is on the weapon by name", function()
+    local ns = Start(nil, function()
+        GivePoisons()
+        M.Give(7964, 8, "Solid Sharpening Stone", 6)
+    end)
+    local P = ns.Poisons
+    local main, off = P.HANDS[1], P.HANDS[2]
+    local YES = "\n/click StaticPopup1Button1"
+    local function Hover(button)
+        button:GetScript("OnEnter")(button)
+        return table.concat(GameTooltip._lines, "\n")
+    end
+    -- The texts on the picture of a button: the picture lies at the button's place.
+    local function Texts(button)
+        local texts = {}
+        local labels = M.Regions(RogueHelperPoisons, function(r)
+            local at = r._parent and r._parent._point
+            return r._kind == "FontString" and type(r._text) == "string" and r._text ~= ""
+                and at and at[1] == "TOPLEFT" and at[4] == button._point[4]
+        end)
+        for i = 1, #labels do texts[#texts + 1] = labels[i]._text end
+        table.sort(texts)
+        return table.concat(texts, " ")
+    end
+
+    -- Four buttons: the stone pair sits to the right of the first two, which
+    -- stay where they were.
+    eq(P.Choice(main, "stone") .. " " .. P.Choice(off, "stone"), "sharpening sharpening", "the first choice")
+    eq(M.EffectiveShown(RogueHelperStoneMain) and M.EffectiveShown(RogueHelperStoneOff), true, "both stone buttons are shown")
+    eq(RogueHelperStoneMain._attributes.type, "macro", "a macro button")
+    eq(RogueHelperStoneMain._attributes.macrotext, "/use item:7964\n/use 16" .. YES, "the stone for the main hand")
+    eq(RogueHelperStoneOff._attributes.macrotext1, "/use item:7964\n/use 17" .. YES, "and for the off hand")
+    eq(RogueHelperStoneMain._attributes["shift-macrotext1"], nil, "no text of its own for a key held")
+    eq(RogueHelperPoisons._size[1], 2 * 32 + 4, "the holder is as wide as the first two")
+    eq(RogueHelperPoisonMain._point[4] .. " " .. RogueHelperPoisonOff._point[4], "0 36", "the first two")
+    eq(RogueHelperStoneMain._point[4] .. " " .. RogueHelperStoneOff._point[4], "78 114", "the stone pair after a gap")
+
+    -- A poison, then the stone: the game's call tells only the poison, the
+    -- weapon's tooltip names both.
+    eq(M.Press(RogueHelperPoisonMain), "applied", "the poison")
+    eq(M.Press(RogueHelperStoneMain), "applied", "the stone")
+    M.Advance(2)
+    local coated, _, charges = P.Coating(main)
+    eq(tostring(coated) .. " " .. charges, "true 60", "the call tells the poison alone")
+    local on = P.OnWeapon(main)
+    eq(on.poison.name .. " / " .. on.stone.name, "Instant Poison VI / Sharpened +6", "the names")
+    near(on.poison.seconds, 1798, "the poison's time to the second")
+    eq(on.poison.charges .. " " .. on.stone.charges, "60 0", "charges")
+    eq(on.stone.seconds, 1800, "the stone's time from the tooltip, in whole minutes")
+    eq(Hover(RogueHelperPoisonMain), table.concat({
+        "Rogue Helper: main hand",
+        "Click: Instant Poison VI (2 in the bags)",
+        "Shift + click: nothing",
+        "Ctrl + click: nothing",
+        "In the bags, on no click of this hand: Deadly Poison (4)",
+        "On the weapon now: Instant Poison VI, 29m left, 60 charges",
+        "On the weapon now: Sharpened +6, 30m left",
+        "/rh poisons changes the choices.",
+    }, "\n"), "the mouseover of the first button")
+    eq(Hover(RogueHelperStoneMain), table.concat({
+        "Rogue Helper: main hand, stone",
+        "Click: Solid Sharpening Stone (7 in the bags)",
+        "On the weapon now: Instant Poison VI, 29m left, 60 charges",
+        "On the weapon now: Sharpened +6, 30m left",
+        "/rh poisons changes the choices.",
+    }, "\n"), "the mouseover of the stone button")
+    -- Each picture tells about its own part.
+    eq(Texts(RogueHelperPoisonMain), "2 29m 60", "the poison button: count, time, charges")
+    eq(Texts(RogueHelperStoneMain), "30m 7", "the stone button: time and count")
+    eq(Texts(RogueHelperStoneOff), "7 |cffff4040none|r", "no stone on the off hand")
+
+    -- Only a stone: the call tells it, with no charges.
+    eq(M.Press(RogueHelperStoneOff, "ctrl"), "applied", "any click on a stone button is the same")
+    M.Advance(2)
+    coated, _, charges = P.Coating(off)
+    eq(tostring(coated) .. " " .. charges, "true 0", "a stone has no charges")
+    on = P.OnWeapon(off)
+    eq(tostring(on.poison) .. " / " .. on.stone.name, "false / Sharpened +6", "a stone and no poison")
+    near(on.stone.seconds, 1798, "the stone's time to the second now")
+    ok(string.find(Hover(RogueHelperPoisonOff), "On the weapon now: Sharpened +6, 29m left\nNo poison on the weapon now", 1, true),
+        "the mouseover says which part is missing: " .. Hover(RogueHelperPoisonOff))
+    eq(Texts(RogueHelperPoisonOff), "4 |cffff4040none|r", "the poison button of that hand says none")
+
+    -- A weapon whose tooltip cannot be read: the call alone still tells.
+    local tooltip = C_TooltipInfo.GetInventoryItem
+    C_TooltipInfo.GetInventoryItem = function() error("no tooltip") end
+    on = P.OnWeapon(main)
+    eq(on.poison.charges, 60, "the poison from the call")
+    eq(on.stone, nil, "about the stone nothing is known")
+    ok(string.find(Hover(RogueHelperPoisonMain), "On the weapon now: a poison, 29m left, 60 charges", 1, true), "said without a name")
+    C_TooltipInfo.GetInventoryItem = tooltip
+
+    -- The stone button takes a stone or nothing.
+    P.Choose(main, "instant", "stone")
+    eq(ns.db.poisons.mainStone, "sharpening", "a poison is not taken")
+    ns.db.poisons.mainStone = "deadly"
+    eq(P.Choice(main, "stone"), "none", "nor believed from the saved file")
+    P.Choose(main, "weight", "stone")
+    eq(RogueHelperStoneMain._attributes.macrotext, "", "no weightstone in the bags: an empty text")
+    eq(Texts(RogueHelperStoneMain), "30m |cffff40400|r", "a red 0, and the stone that is on")
+    P.Choose(main, "none", "stone")
+    eq(M.Press(RogueHelperStoneMain), "nothing", "nothing chosen")
+    P.Choose(main, "sharpening", "stone")
+
+    -- Without the stone buttons: two buttons, as before.
+    ns.db.poisons.stones = false
+    ns.Fire("SETTINGS")
+    eq(M.EffectiveShown(RogueHelperStoneMain) or M.EffectiveShown(RogueHelperStoneOff), false, "hidden")
+    eq(RogueHelperStoneMain._attributes.macrotext, "", "and empty")
+    eq(M.Press(RogueHelperStoneMain), "hidden", "a hidden button cannot be clicked")
+    eq(RogueHelperPoisonMain._point[4] .. " " .. RogueHelperPoisonOff._point[4], "0 36", "the first two did not move")
+    ok(not string.find(table.concat(P.Describe(main), " "), "Stone button", 1, true), "not in the words either")
+    ok(string.find(Hover(RogueHelperPoisonMain), "In the bags, on no click of this hand: Deadly Poison (4), Solid Sharpening Stone (6)", 1, true)
+        or string.find(Hover(RogueHelperPoisonMain), "Solid Sharpening Stone (6), Deadly Poison (4)", 1, true),
+        "the stones are on no click now: " .. Hover(RogueHelperPoisonMain))
+
+    -- In a fight the tick waits like every other change to a secure button.
+    Fight()
+    ns.db.poisons.stones = true
+    ns.Fire("SETTINGS")
+    eq(M.EffectiveShown(RogueHelperStoneMain), false, "still hidden in the fight")
+    eq(P.Waiting(), true, "the change waits")
+    M.inCombat = false
+    M.Fire("PLAYER_REGEN_ENABLED")
+    M.Advance(0.5)
+    eq(M.EffectiveShown(RogueHelperStoneMain), true, "shown after the fight")
+    eq(RogueHelperStoneMain._attributes.macrotext, "/use item:7964\n/use 16" .. YES, "with its text")
+
+    -- A saved file of an older version has no word about stones: it gets the first choices.
+    ns = Start(nil, function()
+        GivePoisons()
+        RogueHelperDB = { poisons = { main = "wound", mainShift = "sharpening", size = 36 } }
+    end)
+    eq(ns.db.poisons.main .. " " .. ns.db.poisons.mainShift, "wound sharpening", "what was stored is kept")
+    eq(tostring(ns.db.poisons.stones) .. " " .. ns.db.poisons.mainStone .. " " .. ns.db.poisons.offStone,
+        "true sharpening sharpening", "the new settings")
+    eq(RogueHelperStoneMain._point[4], 2 * 36 + 4 + 10, "placed by the stored size")
     NoErrors(ns)
 end)
 
