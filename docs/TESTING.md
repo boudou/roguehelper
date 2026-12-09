@@ -8,6 +8,16 @@ How to record what the game does: `/rprobe`, then `/reload`; the wiki's
 [Troubleshooting](https://github.com/boudou/roguehelper/wiki/Troubleshooting#record-what-the-game-does)
 page has the steps.
 
+## 0.7.2
+
+Seen in game before this version: the weapon buttons in two rows. Not seen:
+
+- A weapon with nothing on it: is its button grey with a thin red bar along the top,
+  and is that readable at a glance in the three looks? With something on: in colour,
+  with the time?
+- A stone button with no stones in the bags: a grey picture of a stone and a red 0, or
+  still a question mark (then the game knows none of the stone numbers in the list)?
+
 ## 0.7.1
 
 Seen in game: the gauge runs, and `/rh status` says why plates have no gauge. Not seen:
@@ -62,8 +72,9 @@ one weapon together, and the weapon's tooltip names both. New and not seen:
 - Can all four be dragged by the strip above them, and can none of them leave the
   screen (drag them to the right edge)?
 - With a poison and a stone on a weapon: does the first button show the poison's time
-  and charges and the stone button the stone's time? Does each say a red "none" when
-  only its own part is missing?
+  and charges and the stone button the stone's time? Does each show that only its own
+  part is missing (a red "none" up to 0.7.1; from 0.7.2 a grey picture with a red bar
+  along its top)?
 - Does the mouseover name both ("On the weapon now: Instant Poison V, 29m left, 150
   charges" and "On the weapon now: Sharpened +6, 29m left"), and say "No stone on the
   weapon now" when a stone is chosen and not on?

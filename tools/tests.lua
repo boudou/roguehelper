@@ -3236,7 +3236,15 @@ test("poisons: the best rank in the bags goes on the button of its hand", functi
     eq(RogueHelperPoisonOff._attributes.macrotext1, P.MacroText(off), "also for the left mouse button")
     eq(M.EffectiveShown(RogueHelperPoisonMain), true, "shown")
     eq(P.Coating(main), false, "nothing on the weapon")
-    ok(PoisonTexts()["|cffff4040none|r"], "the button says so")
+    -- No word for it: the picture is grey and has a red bar along its top.
+    local face = RogueHelperPoisonMain.face
+    eq(face.bare._shown, true, "the button shows it with a red bar")
+    eq(tostring(face.icon._grey) .. " " .. face.icon._vertex[1], "true 0.7", "and a grey, darker picture")
+    eq(face.bare._color[1] .. " " .. face.bare._point[1], "0.95 TOPRIGHT", "red, along the top")
+    ok(not PoisonTexts()["|cffff4040none|r"], "the word is gone")
+    -- A stone the bags do not hold: the picture of the best stone the game knows, not a question mark.
+    eq(RogueHelperStoneMain.face.icon._texture, 130000 + 23529, "the stone button has a stone's picture")
+    eq(RogueHelperStoneMain.face.icon._grey, true, "in grey")
 
     -- The click is the player's. The model does what the game would do with the text.
     eq(M.Press(RogueHelperPoisonMain), "applied", "a click")
@@ -3387,7 +3395,9 @@ test("poisons: hidden values about the weapons cause no error", function()
     eq(P.OnWeapon(P.HANDS[1]), nil, "nor does the tooltip")
     local words = P.Describe(P.HANDS[1])
     eq(words[#words], "The game does not tell what is on the weapon now.", "in words")
-    ok(not PoisonTexts()["29m"] and not PoisonTexts()["|cffff4040none|r"], "no time and no \"none\" is shown")
+    ok(not PoisonTexts()["29m"], "no time is shown")
+    eq(RogueHelperPoisonMain.face.bare._shown, false, "and no red bar: it is not known")
+    eq(RogueHelperPoisonMain.face.icon._grey, false, "the picture keeps its colour")
     Fight()
     M.Advance(3)
     SlashCmdList.ROGUEPROBE("")
@@ -3756,7 +3766,10 @@ test("poisons: a stone button for each hand, and what is on the weapon by name",
     -- Each picture tells about its own part.
     eq(Texts(RogueHelperPoisonMain), "2 29m 60", "the poison button: count, time, charges")
     eq(Texts(RogueHelperStoneMain), "30m 7", "the stone button: time and count")
-    eq(Texts(RogueHelperStoneOff), "7 |cffff4040none|r", "no stone on the off hand")
+    eq(Texts(RogueHelperStoneOff), "7", "no stone on the off hand: the count alone")
+    eq(RogueHelperStoneOff.face.bare._shown, true, "and the red bar")
+    eq(tostring(RogueHelperStoneMain.face.bare._shown) .. " " .. tostring(RogueHelperStoneMain.face.icon._grey)
+        .. " " .. RogueHelperStoneMain.face.icon._vertex[1], "false false 1", "a stone that is on: in colour, no bar")
 
     -- Only a stone: the call tells it, with no charges.
     eq(M.Press(RogueHelperStoneOff, "ctrl"), "applied", "any click on a stone button is the same")
@@ -3768,7 +3781,9 @@ test("poisons: a stone button for each hand, and what is on the weapon by name",
     near(on.stone.seconds, 1798, "the stone's time to the second now")
     ok(string.find(Hover(RogueHelperPoisonOff), "On the weapon now: Sharpened +6, 29m left\nNo poison on the weapon now", 1, true),
         "the mouseover says which part is missing: " .. Hover(RogueHelperPoisonOff))
-    eq(Texts(RogueHelperPoisonOff), "4 |cffff4040none|r", "the poison button of that hand says none")
+    eq(Texts(RogueHelperPoisonOff), "4", "the poison button of that hand has no time")
+    eq(RogueHelperPoisonOff.face.bare._shown, true, "and the red bar")
+    eq(RogueHelperStoneOff.face.bare._shown, false, "the stone button beside it lost its bar")
 
     -- A weapon whose tooltip cannot be read: the call alone still tells.
     local tooltip = C_TooltipInfo.GetInventoryItem

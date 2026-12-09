@@ -4,6 +4,15 @@ Notable changes to Rogue Helper. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-09
+
+`/reload` is enough.
+
+### Changed
+
+- A weapon button no longer writes a red "none" when its part is not on the weapon. The picture loses its colour and a thin red bar lies along its top, where the time is when something is on. The mouseover still says in words what is missing.
+- A button whose kind the bags do not hold shows that kind's picture in grey, not a question mark. The red 0 stays.
+
 ## [0.7.1] - 2026-12-09
 
 `/reload` is enough.
@@ -176,7 +185,8 @@ The first version in this repository. Everything before it was built in December
 - The settings window with a minimap button, the macro writer, `/rprobe`.
 - `RH Ghostly` as a cast sequence; Preparation as its own setting.
 
-[Unreleased]: https://github.com/boudou/roguehelper/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/boudou/roguehelper/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/boudou/roguehelper/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/boudou/roguehelper/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/boudou/roguehelper/compare/v0.6.10...v0.7.0
 [0.6.10]: https://github.com/boudou/roguehelper/compare/v0.6.9...v0.6.10

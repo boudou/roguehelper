@@ -204,6 +204,11 @@ rebuild) and `POKE` (the fight state changed, redraw).
   for each click with its choice (red when `found` has no such item), then what is on the
   weapon. `Poisons.Missing(hand)` lists the clicks whose choice the bags lack; `Paint()`
   shows a red "!" for them. A new way to say something about a hand goes into `Tip`.
+  A part that is surely not on the weapon has no word on the button (0.7.2): the
+  picture is grey and a little darker (`DIM`) and the texture `bare`, a red bar, lies
+  along its top; `Dress()` places it inside the look's edge. "Not known" shows
+  neither. A kind the bags lack gets the picture of the best item of the kind that
+  the game knows (`KindIcon`), in grey. A button's parts are `button.face`.
 - Each hand has two buttons (0.6.9). The first has the three clicks. The second is the
   stone button (`RogueHelperStoneMain`, `RogueHelperStoneOff`): one choice, the way
   `Poisons.STONE`, stored as `mainStone` / `offStone` (a stone kind or `none`; `Choose`
