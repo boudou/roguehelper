@@ -10,7 +10,7 @@
 -- A macro cannot choose between abilities by combo points, energy or
 -- cooldowns - the game does not allow that. What the game does allow:
 --   * two /cast lines, when the first ability is "off the global cooldown"
---     (Cold Blood, Premeditation, Pick Pocket; Riposte is reported so);
+--     (Cold Blood, Premeditation, Pick Pocket, Riposte);
 --   * a choice by a held key or by stealth: /cast [mod:ctrl] A; B
 --   * a fixed order, one ability per press: /castsequence A, B
 -- Two normal abilities on two /cast lines do not work: a normal ability that
@@ -86,7 +86,9 @@ function Macros.List()
             "/startattack",
             "/cast " .. N("riposte"),
             "/cast " .. N(builder),
-        }, "Works only while Riposte is off the global cooldown (reported so for WoW Forever).")
+        })
+        -- Not marked experimental since 0.6.10: it works in game, both lines.
+        -- Riposte is off the global cooldown, so the builder line still runs.
     end
 
     if K("ghostlyStrike") and K("garrote") then

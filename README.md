@@ -79,7 +79,7 @@ gold border. The [quick start](https://github.com/boudou/roguehelper/wiki#quick-
 
 ## Status
 
-Version 0.6.9. Played on Subtlety with Death Mark, alone and in a party, and for a few
+Version 0.6.10. Played on Subtlety with Death Mark, alone and in a party, and for a few
 fights on Combat swords; the other builds have rules from the simulator and guides but
 have not been played with it. Offline, 90 tests run against a model of the game, and
 every simulator preset is replayed through the helper's list. The numbers are on the

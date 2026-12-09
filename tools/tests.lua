@@ -1585,6 +1585,7 @@ test("macros: the list fits the game's limits for every build", function()
         end
         ok(ids.builder and seen["RH Riposte"] and seen["RH Ghostly"] and seen["RH Cold Blood"]
             and seen["RH Garrote+"] and seen["RH Kick"], build .. ": a macro is missing")
+        ok(not MacroByName(ns, "RH Riposte").experimental, build .. ": the Riposte macro worked in game")
         -- One name for two texts is what made one talent set overwrite the other's macro.
         ok(not seen["RH Builder"] and not seen["RH Garrote"], build .. ": a name shared between talent sets")
     end

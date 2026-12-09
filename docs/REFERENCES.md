@@ -386,7 +386,7 @@ Macro collections read: [foreverwow.com][m1], [wowclassicforever.info][m2],
 | `RH Ghostly` | `/castsequence reset=target/combat/8 Ghostly Strike, Garrote` | Works: the fourth test, two fights (section 6). Still to see: does it recover after a miss? |
 | `RH Ghostly Ctrl` | `/cast [mod:ctrl] Garrote; Ghostly Strike` | Should simply work. |
 | `RH Ghostly Hemo` (removed) | `/cast Ghostly Strike` then `/cast Hemorrhage` | Tested: with Ghostly Strike on cooldown Hemorrhage never fired. Removed from the addon. |
-| `RH Riposte` | `/cast Riposte` then `/cast <builder>` | The builder fires when Riposte is not available (section 6, the spec switch). Still to see: Riposte itself after a parry. |
+| `RH Riposte` | `/cast Riposte` then `/cast <builder>` | Works: the builder fires when Riposte is not available (section 6, the spec switch), and the macro was reported working in game on 2026-12-09. No Riposte cast from it is in a log yet. |
 | `RH Hemorrhage`, `RH Sinister`, `RH Backstab`, `RH Mutilate` | `/startattack` then `/cast <builder>` | One for each builder since 0.4.1. Before that one macro, `RH Builder`, held whichever builder the active spec had. |
 | `RH Garrote+`, `RH Cheap Shot+`, `RH Ambush+` | the opener with `/cast [stealth] Premeditation` first | A name of its own since 0.4.1, because only a build with the talent has that line. |
 
@@ -765,8 +765,8 @@ Two fights against elites of level 51, 21 and 44 seconds, played on 0.4.1.
 2. May a border be anchored to a protected action button in combat? No error was reported.
 3. Settled: Garrote out of stealth is cast as spell 11290. Spell 462730 was never seen.
 4. Settled: the `RH Ghostly` cast sequence works (`RH Ghostly Hemo` does not), and the
-   builder line of `RH Riposte` works. Open: does the sequence recover after a miss, and
-   does `RH Riposte` cast Riposte after a parry?
+   builder line of `RH Riposte` works; the whole macro was reported working in game on
+   2026-12-09 (a report, no cast log of it). Open: does the sequence recover after a miss?
 5. Settled: the readings out of combat and in stealth are in the table above.
 6. Settled: `GetComboPoints` follows the current target.
 7. Settled: the main action bar swaps in stealth.
