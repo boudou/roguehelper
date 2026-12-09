@@ -234,9 +234,36 @@ function methods:SetColorTexture(r, g, b, a)
     assert(type(r) == "number" and type(g) == "number" and type(b) == "number", "SetColorTexture needs numbers")
     self._color = { r, g, b, a }
 end
+-- A status bar takes a hidden value as it is; so does a text through a format.
+function methods:SetStatusBarTexture(texture) self._barTexture = texture end
+function methods:SetStatusBarColor(r, g, b, a)
+    assert(type(r) == "number" and type(g) == "number" and type(b) == "number", "SetStatusBarColor needs numbers")
+    self._barColor = { r, g, b, a }
+end
+function methods:SetMinMaxValues(low, high)
+    assert(type(low) == "number" and type(high) == "number", "SetMinMaxValues needs numbers")
+    self._min, self._max = low, high
+end
+function methods:SetValue(value)
+    assert(type(M.Unwrap(value)) == "number", "SetValue needs a number")
+    assert(not (M.barsRejectSecrets and issecretvalue(value)), "SetValue takes no secret value here")
+    self._value, self._valueSecret = M.Unwrap(value), issecretvalue(value)
+end
+function methods:GetValue() return self._valueSecret and M.Secret(self._value) or self._value end
+function methods:SetFormattedText(format, ...)
+    local values = { ... }
+    self._textSecret = false
+    for i = 1, select("#", ...) do
+        if issecretvalue(values[i]) then self._textSecret = true end
+        values[i] = M.Unwrap(values[i])
+    end
+    self._text = string.format(format, unpack(values, 1, select("#", ...)))
+end
+function methods:IsVisible() return M.EffectiveShown(self) end
+function methods:IsForbidden() return self._forbidden == true end
 function methods:SetText(text)
     assert(text == nil or type(text) == "string" or type(text) == "number", "SetText needs text, got " .. type(text))
-    self._text = text
+    self._text, self._textSecret = text, false
 end
 function methods:GetText() return self._text end
 function methods:SetChecked(checked) self._checked = checked and true or false end
@@ -408,7 +435,7 @@ local SPELLS = {
     ["Cold Blood"] = { 14177, 0 }, ["Blade Flurry"] = { 13877, 25 }, ["Adrenaline Rush"] = { 13750, 0 },
     ["Vanish"] = { 1856, 0 }, ["Stealth"] = { 1784, 0 }, ["Pick Pocket"] = { 921, 0 }, ["Kick"] = { 1766, 25 },
     ["Gouge"] = { 1776, 45 }, ["Blind"] = { 2094, 30 }, ["Sap"] = { 6770, 65 }, ["Feint"] = { 1966, 20 },
-    ["Evasion"] = { 5277, 0 }, ["Sprint"] = { 2983, 0 },
+    ["Evasion"] = { 5277, 0 }, ["Sprint"] = { 2983, 0 }, ["Throw"] = { 2764, 0 },
 }
 -- Higher ranks share the name of the first rank.
 local OTHER_RANKS = { [11290] = "Garrote", [11300] = "Eviscerate", [11275] = "Rupture", [17348] = "Hemorrhage" }
@@ -456,7 +483,9 @@ C_Spell = {
         if type(spell) == "string" and not M.known[name] then return nil end
         -- Asked by name, the game answers with the rank the character has.
         local id = type(spell) == "string" and M.ranks[name] or SPELLS[name][1]
-        return { name = name, spellID = id, iconID = SPELLS[name][1] }
+        -- The game gives a strike of melee reach a range of 0.
+        local reach = M.reach[name] or 0
+        return { name = name, spellID = id, iconID = SPELLS[name][1], minRange = 0, maxRange = reach > 5 and reach or 0 }
     end,
     -- The icon of a spell is its first-rank ID here, so tests can tell icons apart.
     GetSpellTexture = function(spell)
@@ -493,7 +522,16 @@ C_Spell = {
         if M.energy < SPELLS[name][2] then return false, true end
         return true, false
     end,
-    IsSpellInRange = function() return true end,
+    -- For a nameplate: by the distance of its mob and the reach of the spell; a
+    -- spell with no reach here (M.reach) tells nothing, as the game does for a
+    -- spell the character cannot use. For any other unit: in reach.
+    IsSpellInRange = function(spell, unit)
+        local plate = M.plates[unit]
+        if not plate then return true end
+        local reach = M.reach[SpellNameOf(spell) or ""]
+        if not reach or M.rangeHidden then return nil end
+        return plate.distance <= reach
+    end,
     -- Puts a spell of the spellbook on the mouse cursor.
     PickupSpell = function(spell)
         local name = SpellNameOf(spell)
@@ -544,22 +582,88 @@ CurveConstants = { ScaleTo100 = {} }
 function GetLocale() return M.locale end
 function GetBuildInfo() return "1.60.1", "99999", "Dec 1 2026", 16001 end
 function UnitClass() return "Rogue", M.class end
-function UnitExists(unit) return unit == "player" or (unit == "target" and M.target.exists) end
-function UnitCanAttack(_, unit) return unit == "target" and M.target.exists and M.target.attackable end
-function UnitIsDeadOrGhost(unit) return unit == "target" and M.target.dead end
+function UnitExists(unit)
+    return unit == "player" or (unit == "target" and M.target.exists) or M.plates[unit] ~= nil
+end
+function UnitCanAttack(_, unit)
+    if M.plates[unit] then return M.plates[unit].attackable end
+    return unit == "target" and M.target.exists and M.target.attackable
+end
+function UnitIsDeadOrGhost(unit)
+    if M.plates[unit] then return M.plates[unit].dead end
+    return unit == "target" and M.target.dead
+end
 function UnitGUID(unit)
     if unit == "player" then return "Player-1-00000001" end
     if unit ~= "target" or not M.target.exists then return nil end
     return MaybeSecret("guid", M.target.guid)
 end
-function UnitAffectingCombat() return M.inCombat end
+function UnitAffectingCombat(unit)
+    if M.plates[unit] then return M.plates[unit].combat end
+    return M.inCombat
+end
 function InCombatLockdown() return M.inCombat end
 function IsStealthed() return M.stealthed end
 function UnitClassification() return M.target.classification end
-function UnitIsPlayer(unit) return unit == "player" or (unit == "target" and M.target.isPlayer == true) end
+function UnitIsPlayer(unit)
+    if M.plates[unit] then return M.plates[unit].isPlayer end
+    return unit == "player" or (unit == "target" and M.target.isPlayer == true)
+end
 function IsInGroup() return M.group ~= nil end
 function IsInRaid() return M.group == "raid" end
-function UnitLevel() return M.target.level end
+function UnitLevel(unit)
+    if unit == "player" then return M.playerLevel end
+    if M.plates[unit] then return M.plates[unit].level end
+    return M.target.level
+end
+-- 1 to 3: a mob that attacks. 4: one that does not by itself. 5 and more: a friend.
+function UnitReaction(unit)
+    if M.plates[unit] then return M.plates[unit].reaction end
+    if unit == "target" and M.target.exists then return 2 end
+end
+-- tanking, status, percent of what pulls the mob, raw percent, threat value.
+-- Nothing for a mob that does not have the player on its list.
+function UnitDetailedThreatSituation(_, unit)
+    local plate = M.plates[unit]
+    local threat = plate and plate.threat
+    if not threat then return nil end
+    local function Out(value) return M.secret.threat and M.Secret(value) or value end
+    return Out(threat >= 100), Out(threat >= 100 and 3 or 1), Out(threat), Out(threat), Out(threat * 10)
+end
+function UnitThreatSituation(_, unit)
+    local plate = M.plates[unit]
+    local threat = plate and plate.threat
+    if not threat then return nil end
+    return M.secret.threat and M.Secret(1) or 1
+end
+
+-- Nameplates. M.plates[unit] = { frame, level, reaction, attackable, dead, combat,
+-- isPlayer, distance (yards from the player), threat (percent, or nil) }.
+C_NamePlate = {
+    GetNamePlateForUnit = function(unit) return M.plates[unit] and M.plates[unit].frame or nil end,
+    GetNamePlates = function()
+        local list = {}
+        for _, plate in pairs(M.plates) do list[#list + 1] = plate.frame end
+        return list
+    end,
+}
+-- A mob's nameplate comes on screen: a hostile mob of the player's level that
+-- stands 40 yards away and does not fight, unless `fields` says otherwise.
+function M.AddPlate(unit, fields)
+    local plate = {
+        frame = CreateFrame("Frame", nil, UIParent),
+        level = M.playerLevel, reaction = 2, attackable = true, dead = false, combat = false,
+        isPlayer = false, distance = 40,
+    }
+    for key, value in pairs(fields or {}) do plate[key] = value end
+    M.plates[unit] = plate
+    M.Fire("NAME_PLATE_UNIT_ADDED", unit)
+    return plate
+end
+function M.RemovePlate(unit)
+    M.Fire("NAME_PLATE_UNIT_REMOVED", unit)
+    M.plates[unit] = nil
+end
 
 function UnitPower(_, powerType)
     if powerType == 3 then return MaybeSecret("energy", M.energy) end
@@ -699,6 +803,18 @@ C_Item = {
         return item.name, "|cffffffff|Hitem:" .. itemID .. "|h[" .. item.name .. "]|h|r", 1, item.level
     end,
     GetItemIconByID = function(itemID) return 130000 + itemID end,
+    -- An item whose use reaches M.itemReach[item] yards; any other item tells nothing.
+    IsItemInRange = function(itemID, unit)
+        local plate, reach = M.plates[unit], M.itemReach[itemID]
+        if not plate or not reach or M.rangeHidden then return nil end
+        return plate.distance <= reach
+    end,
+    -- The spell an item casts: its name and number (M.itemSpells[item] = spell ID).
+    GetItemSpell = function(itemID)
+        local spellID = M.itemSpells[itemID]
+        if spellID then return SpellNameOf(spellID), spellID end
+    end,
+    RequestLoadItemDataByID = function() end,
     -- How many of an item the player carries, all stacks together.
     GetItemCount = function(itemID)
         local count = 0
@@ -1049,6 +1165,14 @@ function M.Reset()
     M.combo, M.comboUnitPower = 0, nil
     M.miss = false                   -- true: strikes miss (the cast event comes, the combo points stay)
     M.group = nil                    -- nil (alone) / "party" / "raid"
+    M.playerLevel = 60
+    M.plates = {}                    -- the nameplates on screen, see M.AddPlate
+    -- Yards a spell or an item reaches, for "is it in reach" on a nameplate.
+    M.reach = { ["Sinister Strike"] = 5, ["Blind"] = 10, ["Throw"] = 30 }
+    M.itemReach = { [33069] = 15, [10645] = 20, [835] = 30, [18904] = 35 }
+    M.itemSpells = {}
+    M.barsRejectSecrets = false      -- true: a status bar takes no secret value
+    M.rangeHidden = false            -- true: no "in reach" question is answered
     M.energy, M.maxEnergy = 100, 100
     M.target = {
         exists = true, attackable = true, dead = false, guid = "Creature-0-0-0-0-1-A",

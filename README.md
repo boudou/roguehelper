@@ -35,6 +35,9 @@ spells.
 - **Poisons and stones.** Four small buttons, two for each weapon: a click puts the
   chosen poison or sharpening stone from your bags on that weapon, and the mouseover
   names what is on it now.
+- **An aggro gauge.** A small bar on enemy nameplates: how close you can walk before a
+  mob notices you and, in a group, how near your threat is to pulling it. Works with
+  the game's nameplates and with MF Nameplates.
 - **Three looks.** The game's own, a flat modern one, and one that matches EllesmereUI.
 
 **Thank you, WoWSims.** The rotation rules follow the rogue priority list of
@@ -64,6 +67,7 @@ gold border. The [quick start](https://github.com/boudou/roguehelper/wiki#quick-
 | [Macros](https://github.com/boudou/roguehelper/wiki/Macros) | The `RH ...` macros and what a macro cannot do. |
 | [Bars and Keys](https://github.com/boudou/roguehelper/wiki/Bars-and-Keys) | The proposed buttons and keys, and how to put the old ones back. |
 | [Poisons and Stones](https://github.com/boudou/roguehelper/wiki/Poisons-and-Stones) | The weapon buttons: choosing, reading a button, the mouseover. |
+| [Aggro Gauge](https://github.com/boudou/roguehelper/wiki/Aggro-Gauge) | The bar on enemy nameplates: what its colours and numbers mean, and what it cannot know. |
 | [Display and Looks](https://github.com/boudou/roguehelper/wiki/Display-and-Looks) | The icon, the fight clock, the three looks. |
 | [Two Talent Sets](https://github.com/boudou/roguehelper/wiki/Two-Talent-Sets) | What a spec switch keeps and what it changes. |
 | [Commands](https://github.com/boudou/roguehelper/wiki/Commands) | Every `/rh` command. |
@@ -79,9 +83,9 @@ gold border. The [quick start](https://github.com/boudou/roguehelper/wiki#quick-
 
 ## Status
 
-Version 0.6.10. Played on Subtlety with Death Mark, alone and in a party, and for a few
+Version 0.7.0. Played on Subtlety with Death Mark, alone and in a party, and for a few
 fights on Combat swords; the other builds have rules from the simulator and guides but
-have not been played with it. Offline, 90 tests run against a model of the game, and
+have not been played with it. Offline, 99 tests run against a model of the game, and
 every simulator preset is replayed through the helper's list. The numbers are on the
 wiki's [Status](https://github.com/boudou/roguehelper/wiki/Status) page; what is still to be seen in game is in
 [docs/TESTING.md](docs/TESTING.md), and a report of what you saw is welcome.
@@ -91,7 +95,7 @@ wiki's [Status](https://github.com/boudou/roguehelper/wiki/Status) page; what is
 ```
 cd tools
 npm install      # once
-npm run all      # syntax check and 90 tests, one to two minutes
+npm run all      # syntax check and 99 tests, one to two minutes
 npm run sims     # every simulator log in logs/ against the helper's list
 ```
 

@@ -1,9 +1,10 @@
 -- Options: the settings window (/rh), the minimap button and the entry in the
--- game's addon menu. Five tabs: Rotation, Display, Macros, Bars and keys, Poisons.
+-- game's addon menu. Six tabs: Rotation, Display, Macros, Bars and keys, Poisons, Aggro.
 
 local _, ns = ...
 local Rotations, Macros, Display, Layout = ns.Rotations, ns.Macros, ns.Display, ns.Layout
 local Poisons = ns.Poisons
+local Aggro = ns.Aggro
 
 local Options = {}
 ns.Options = Options
@@ -18,11 +19,13 @@ local panels = {}   -- [tab key] = { frame, refresh }
 local tabOrder = { "rotation", "display", "macros" }
 local tabTitles = {
     rotation = "Rotation", display = "Display", macros = "Macros", layout = "Bars and keys", poisons = "Poisons",
+    aggro = "Aggro",
 }
--- Layout.lua and Poisons.lua are newer files: after a /reload without a game
--- restart they are not loaded yet, and the window must still open.
+-- Layout.lua, Poisons.lua and Aggro.lua are newer files: after a /reload without
+-- a game restart they are not loaded yet, and the window must still open.
 if Layout then tabOrder[#tabOrder + 1] = "layout" end
 if Poisons then tabOrder[#tabOrder + 1] = "poisons" end
+if Aggro then tabOrder[#tabOrder + 1] = "aggro" end
 local tabButtons = {}
 local currentTab = "rotation"
 
@@ -480,6 +483,82 @@ local function CreateDisplayPanel(panel)
         end
         status:SetText(table.concat(Display.Status(), "\n"))
     end
+end
+
+---------------------------------------------------------------------------
+-- Aggro tab
+---------------------------------------------------------------------------
+local function CreateAggroPanel(panel)
+    local function Changed() ns.Fire("SETTINGS") end
+
+    local intro = Label(panel, "GameFontHighlightSmall",
+        "A small bar with a number on the nameplates of enemies. Before a mob fights, the number is the distance "
+        .. "in yards at which it notices you: green while you are surely farther away, yellow when you are close "
+        .. "or it cannot be told, red when you are inside. In a group the bar fills with your threat once the mob "
+        .. "fights; at 100% it turns to you. The game tells an addon neither the distance at which a mob notices "
+        .. "nor how far away it is: the first is the game's old rule (20 yards at your level, one more or less "
+        .. "for each level), the second is known only in steps. In stealth the gauge is hidden.")
+    intro:SetPoint("TOPLEFT", LEFT, TOP)
+    intro:SetWidth(WIDTH - 2 * LEFT)
+    intro:SetSpacing(2)
+
+    local y = TOP - 84
+    local checks = {}
+    local function Line(text, key)
+        local check = CheckLine(panel, LEFT, y, text, function(on)
+            ns.db.aggro[key] = on
+            Changed()
+        end)
+        check.key = key
+        checks[#checks + 1] = check
+        y = y - ROW_HEIGHT
+    end
+    Line("Show the gauge on enemy nameplates", "enabled")
+    Line("Before the pull: the distance at which the mob notices you", "pull")
+    Line("In a group: your threat on a mob that fights", "threat")
+    Line("Show the number (yards, or percent of threat)", "number")
+
+    local sideLabel = Label(panel, "GameFontHighlight", "Place")
+    sideLabel:SetPoint("TOPLEFT", LEFT + 4, y - 6)
+    local sides = {}
+    for i, choice in ipairs(Aggro.SIDES) do
+        local check = Check(panel, function()
+            ns.db.aggro.side = choice.key
+            Changed()
+        end)
+        check:SetPoint("TOPLEFT", panel, "TOPLEFT", LEFT + 60 + (i - 1) * 220, y)
+        local label = Label(panel, "GameFontHighlight", choice.label)
+        label:SetPoint("LEFT", check, "RIGHT", 4, 0)
+        check.choice = choice
+        sides[#sides + 1] = check
+    end
+    y = y - ROW_HEIGHT - 6
+
+    local yardsLabel = Label(panel, "GameFontHighlight", "Mobs notice me")
+    yardsLabel:SetPoint("TOPLEFT", LEFT + 4, y - 6)
+    local yards = Stepper(panel)
+    yards:SetPoint("LEFT", yardsLabel, "RIGHT", 16, 0)
+    Tip(yards, "A correction", "Add yards when mobs notice you from farther away than the number says, take "
+        .. "yards off when you can walk closer. It moves every number by that much.")
+    y = y - ROW_HEIGHT - 14
+
+    local status = Label(panel, "GameFontHighlightSmall")
+    status:SetPoint("TOPLEFT", LEFT, y)
+    status:SetWidth(WIDTH - 2 * LEFT)
+
+    local function Refresh()
+        local db = ns.db.aggro
+        for i = 1, #checks do checks[i]:SetChecked(db[checks[i].key] and true or false) end
+        for i = 1, #sides do sides[i]:SetChecked((db.side == "left" and "left" or "right") == sides[i].choice.key) end
+        yards:Set(db.yards, -10, 10, 1, "yards sooner or later (0: the game's old rule)", function(value)
+            ns.db.aggro.yards = value
+            Changed()
+            Refresh()
+        end)
+        status:SetText(Aggro.Status() .. "\nWorks with the game's own nameplates and with MF Nameplates. "
+            .. "Also: /rh aggro on, /rh aggro off.")
+    end
+    return Refresh
 end
 
 ---------------------------------------------------------------------------
@@ -1065,6 +1144,7 @@ local function CreateWindow()
     local creators = {
         rotation = CreateRotationPanel, display = CreateDisplayPanel,
         macros = CreateMacrosPanel, layout = CreateLayoutPanel, poisons = CreatePoisonsPanel,
+        aggro = CreateAggroPanel,
     }
     for i, key in ipairs(tabOrder) do
         local panel = CreateFrame("Frame", nil, frame)
@@ -1209,6 +1289,16 @@ SlashCmdList.ROGUEHELPER = function(text)
         Options.Open("layout")
     elseif (command == "poisons" or command == "poison" or command == "stones") and Poisons then
         Options.Open("poisons")
+    elseif command == "aggro" and Aggro then
+        -- /rh aggro on and /rh aggro off switch the gauge without the window.
+        local wanted = string.lower(string.match(text, "^%s*%S+%s+(%S+)") or "")
+        if wanted == "on" or wanted == "off" then
+            ns.db.aggro.enabled = wanted == "on"
+            ns.Fire("SETTINGS")
+            ns.Say(Aggro.Status())
+        else
+            Options.Open("aggro")
+        end
     elseif command == "lock" or command == "unlock" then
         SetLocked(command == "lock")
     elseif command == "middle" or command == "center" then
@@ -1250,7 +1340,7 @@ SlashCmdList.ROGUEHELPER = function(text)
         ns.ResetSettings()
         ns.Say("all settings are back to their defaults.")
     else
-        ns.Say("/rh - settings  |  /rh macros  |  /rh bars  |  /rh poisons  |  /rh check  |  /rh lock  |  /rh unlock  |  /rh middle  |  /rh look  |  /rh on  |  /rh off  |  /rh status  |  /rh list  |  /rh fights  |  /rh fights clear  |  /rh reset")
+        ns.Say("/rh - settings  |  /rh macros  |  /rh bars  |  /rh poisons  |  /rh aggro  |  /rh check  |  /rh lock  |  /rh unlock  |  /rh middle  |  /rh look  |  /rh on  |  /rh off  |  /rh status  |  /rh list  |  /rh fights  |  /rh fights clear  |  /rh reset")
     end
 end
 

@@ -10,7 +10,7 @@ in game. "The owner" in these pages is the maintainer, who plays the addon.
 | Path | What it is |
 | --- | --- |
 | `RogueHelper/` | The addon. For development a junction in the game's `Interface\AddOns` folder points here, so the game runs these files directly (see `CONTRIBUTING.md`). |
-| `tools/` | Offline checks: `check.js` (syntax, TOC, forbidden patterns), `mock.lua` (a model of the game), `tests.lua` (90 tests), `run-tests.js` (runs them in a Lua VM), `sim-replay.js` and `sim-replay.lua` (replay simulator logs through the helper's list; `npm run sims`). |
+| `tools/` | Offline checks: `check.js` (syntax, TOC, forbidden patterns), `mock.lua` (a model of the game), `tests.lua` (99 tests), `run-tests.js` (runs them in a Lua VM), `sim-replay.js` and `sim-replay.lua` (replay simulator logs through the helper's list; `npm run sims`). |
 | `logs/` | Logs exported from the simulator's web page, one fight for each rogue preset (`sim-<preset>.csv`; `wowsims-log.csv` is an older Combat SS fight). Data to read. |
 | `docs/REFERENCES.md` | Research notes and sources. |
 
@@ -82,7 +82,8 @@ The TOC loads them in this order. Each file gets the shared table `ns`.
 | `Macros.lua` | The list of `RH ...` macros and the code that saves them, including the rename of an old macro with the same text (`Macros.OldName`). |
 | `Layout.lua` | The proposal for action buttons and keys (`Layout.List`), the ticks and the "mine" marks per talent group, the code that applies it and puts the old state back, and the state of the setup in one line (`Layout.Summary`, `Layout.SetupLine`), said in chat after a spec switch. |
 | `Poisons.lua` | Four secure buttons, two for each weapon hand: the first with three clicks, the second for the hand's stone. A click uses the chosen poison or stone from the bags on that weapon (`Poisons.KINDS`, `Poisons.WAYS`, `Poisons.STONE`, `Poisons.Best`, `Poisons.MacroText`, `Poisons.Coating`, `Poisons.OnWeapon` for what is on a weapon by name, `Poisons.Describe`, `Poisons.Tip` for the mouseover, `Poisons.Missing`). |
-| `Options.lua` | The settings window (Rotation, Display, Macros, Bars and keys, Poisons tabs), the minimap button, `/rh`. |
+| `Aggro.lua` | The gauge on enemy nameplates: one bar and a number for each hostile mob (`Aggro.Radius`, `Aggro.Distance`, `Aggro.Zone`, `Aggro.Mode`, `Aggro.Anchor`, `Aggro.Status`). It does not need a rogue's spells to be known and touches no other file's frames. |
+| `Options.lua` | The settings window (Rotation, Display, Macros, Bars and keys, Poisons, Aggro tabs), the minimap button, `/rh`. |
 | `Probe.lua` | `/rprobe`: records what the game really lets an addon read, into `RogueProbeDB`. |
 
 Messages between the files: `START` (addon ready), `SPELLS`, `WEAPONS`, `TALENTS`,
@@ -250,6 +251,48 @@ rebuild) and `POKE` (the fight state changed, redraw).
   poison is not known), frames have `HookScript`, and
   a size, place, show, hide or attribute change on a secure frame or its holder in combat
   is an error, as in the game.
+- The aggro gauge (`Aggro.lua`, 0.7.0) is one frame of the addon on each nameplate,
+  kept in a table by plate: **nothing is written onto a nameplate or onto another
+  addon's frame**, and fields of foreign frames are read with `rawget` in `pcall`
+  (`Field`). The plates come from `NAME_PLATE_UNIT_ADDED` / `REMOVED` and one look at
+  `nameplate1..40` at the start; every 0.2 seconds each plate on screen is looked at
+  again (`Update`). `Aggro.Mode(unit)` decides: nothing, `"pull"` (a hostile mob that
+  does not fight, reaction 1 to 3, the player not in stealth) or `"threat"` (a mob that
+  fights, in a group). Every answer of the game goes through `ns.Call`, so a secret
+  one counts as "not known" and the gauge is hidden.
+  - Before the pull: `Aggro.Radius(mob level, player level, correction)` is the game's
+    old rule, 20 yards plus the difference in levels, 5 to 45, a skull as ten levels
+    above. It is a guess for this game; `ns.db.aggro.yards` corrects it.
+    `Aggro.Distance(unit)` gives two bounds from "is it in reach" questions (`SPELLS`
+    and `ITEMS` in the file: a spell's reach from `GetSpellInfo(...).maxRange`, an
+    item's from the spell `GetItemSpell` names, else the number in the list; an item
+    the game does not know answers nothing and is skipped; answers that cannot both be
+    true give "not known"). `Aggro.Zone(low, high, radius)` is `far`, `close`,
+    `inside` or `unknown`: green, yellow, red, grey. The item numbers are from memory
+    of the lists range checks have used in other versions of the game.
+  - Threat: the third answer of `UnitDetailedThreatSituation("player", unit)`. Plain:
+    green under 60, yellow under 90, red from there. Secret: three status bars on top
+    of each other get the value with `SetValue`, and the yellow and the red one get
+    their alpha from two step curves (`StepFrom`), as the icon does; the number goes
+    through `SetFormattedText`. No Lua code reads the value. A bar that refuses the
+    hidden value means no threat gauge (`Aggro.threat` says so), not a fault.
+  - The place: `Aggro.Anchor(plate)` each time, because MF Nameplates makes its frame
+    after the plate appears: its `plate.MFFrame.health` when both are on screen
+    (`IsVisible`, not `IsShown`: that addon moves the game's frame under a hidden
+    one), else the game's `plate.UnitFrame.healthBar`, else the plate.
+  - `Safe()` runs every piece of work in `pcall`. A fault sets `Aggro.fault`, hides
+    every gauge, is said once in chat and stops the gauge until the next `/reload`;
+    `/rh status` and the tab show it.
+  - The settings are `ns.db.aggro` (`enabled`, `pull`, `threat`, `number`, `side`,
+    `yards`), not per build. The gauge is on at first.
+  - The model: `M.AddPlate(unit, fields)` and `M.RemovePlate(unit)` (`M.plates[unit]`:
+    `frame`, `level`, `reaction`, `attackable`, `dead`, `combat`, `isPlayer`,
+    `distance`, `threat`), `M.playerLevel`, `M.reach[spell name]` and
+    `M.itemReach[item]` for the "in reach" answers (`M.rangeHidden`: none is given),
+    `M.itemSpells[item]`, `M.secret.threat`, `M.barsRejectSecrets`, `StatusBar` values and
+    `SetFormattedText` that take a secret, `IsVisible`, `IsForbidden` (`_forbidden`).
+    A mock widget refuses an unknown name that starts with a capital, which is how the
+    tests hold the `rawget` rule.
 - The icon and the weapon buttons start at `ns.MIDDLE` (`Core.lua`): the middle of the
   screen, the icon 60 above it, the buttons 20 under it, because other addons' frames sat
   where they started before. Both "back to the middle" buttons, `/rh middle` and

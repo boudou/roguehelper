@@ -4,6 +4,18 @@ Notable changes to Rogue Helper. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-09
+
+There is a new file: **close the game and start it again**, a `/reload` is not enough.
+
+### Added
+
+- An aggro gauge on the nameplates of enemies: one small bar with a number, beside the health bar. Before a mob fights, the number is the distance in yards at which it notices you, and the bar is green while you are surely farther away, yellow when you are close or it cannot be told, red when you are inside. In a group the bar fills with your threat once the mob fights, and the number is the percent: at 100 the mob turns to you. The idea is that of the [Aggro Gauge](https://www.curseforge.com/wow/addons/aggro-gauge) addon; this one is smaller and shares no code with it.
+- It sits beside the health bar of MF Nameplates when that addon draws the nameplate, beside the game's own otherwise. It is a frame of its own and changes nothing of either.
+- A new tab "Aggro" (`/rh aggro`): the gauge on or off, each of its two halves on or off, the number on or off, left or right of the health bar, and a correction in yards for when mobs notice you sooner or later than the number says. `/rh aggro on` and `/rh aggro off` switch it without the window. `/rh status` has a line for it.
+- What the game does not tell, and what the gauge does about it: the distance at which a mob notices is the game's old rule (20 yards at your level, one more or less for each level of difference, 5 to 45), a guess for this game; the distance to a mob is known only in steps, from "is this spell or item in reach"; in stealth, on mobs that do not attack by themselves and on players there is no gauge; alone, a mob that fights has none.
+- `/rprobe` records what the gauge reads about the target.
+
 ## [0.6.10] - 2026-12-09
 
 `/reload` is enough.
@@ -148,7 +160,8 @@ The first version in this repository. Everything before it was built in December
 - The settings window with a minimap button, the macro writer, `/rprobe`.
 - `RH Ghostly` as a cast sequence; Preparation as its own setting.
 
-[Unreleased]: https://github.com/boudou/roguehelper/compare/v0.6.10...HEAD
+[Unreleased]: https://github.com/boudou/roguehelper/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/boudou/roguehelper/compare/v0.6.10...v0.7.0
 [0.6.10]: https://github.com/boudou/roguehelper/compare/v0.6.9...v0.6.10
 [0.6.9]: https://github.com/boudou/roguehelper/compare/v0.6.8...v0.6.9
 [0.6.8]: https://github.com/boudou/roguehelper/compare/v0.6.7...v0.6.8

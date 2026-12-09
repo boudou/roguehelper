@@ -8,6 +8,28 @@ How to record what the game does: `/rprobe`, then `/reload`; the wiki's
 [Troubleshooting](https://github.com/boudou/roguehelper/wiki/Troubleshooting#record-what-the-game-does)
 page has the steps.
 
+## 0.7.0
+
+The aggro gauge. None of it is seen in game.
+
+- After a full restart of the game: is there a tab "Aggro" in `/rh`, and do all six tabs
+  fit in the window?
+- With enemy nameplates on: does a hostile mob that does not fight get a small bar with
+  a number to the right of its health bar? Is it readable, and is it in nobody's way?
+- With MF Nameplates: is the bar beside that addon's health bar? Without it: beside the
+  game's? Do elites, bosses and a targeted mob (bigger plates) look right?
+- Walk towards a mob of your level: does the bar go from green to yellow to red, and at
+  about which distance does the mob notice you? If it is not near the number, the tick
+  "Mobs notice me" on the tab corrects it, and the number is worth an issue.
+- Is the bar grey on every mob? Then no "in reach" question was answered: `/rprobe` with
+  a mob targeted records the line `range checks on target`.
+- In stealth: are the gauges gone? On a neutral mob and on a player: none?
+- In a group, on a mob that fights: does the bar fill with your threat and turn yellow
+  and red as you near the tank? In a dungeon the game may hide the number: do the bar
+  and its colour still follow?
+- Many mobs on screen: does the game stay smooth?
+- `/rh aggro off` and `/rh aggro on`, and the line `aggro gauge:` in `/rh status`.
+
 ## 0.6.9
 
 Seen in a click log before this version: a click applies, a poison and a stone sit on

@@ -583,6 +583,40 @@ Mainline interface code is remembered, and the code is written not to depend on 
 - The helper asks the frame what it holds (`GetRegions`, `GetChildren`,
   `GetObjectType`) and so needs none of the part names above.
 
+### The aggro gauge (0.7.0): what it rests on
+
+Nothing of this was seen in the game by the helper yet; `/rprobe` records the answers
+for the target (`docs/TESTING.md`, 0.7.0).
+
+- **The idea** is that of the addon [Aggro Gauge][aggro-gauge]: a gauge on enemy
+  nameplates that tells how close one can get, and the threat once the mob fights. Only
+  its public description was read. Its licence reserves all rights; the helper's gauge
+  is written from scratch and shares nothing with it.
+- **The distance at which a mob notices.** The game does not tell it. The rule of the
+  first version of the game, as its players measured it: about 20 yards for a mob of
+  the player's level, a yard more for each level the mob is above and a yard less for
+  each level below, never under 5 and never over 45. Whether WoW Forever keeps that
+  rule is not known. In stealth other rules hold, so the gauge is hidden there.
+- **The distance to a mob.** The game does not tell it either. It answers "is this
+  spell in reach of that unit" (`C_Spell.IsSpellInRange`) and the same for an item
+  (`C_Item.IsItemInRange`), also for an item that is not in the bags. Range checks in
+  other versions of the game have long used a list of such items, one for each
+  distance. The numbers in `Aggro.lua` are from memory of those lists; an item this
+  game does not know answers nothing and is left out, and the reach the game itself
+  names for the item's spell goes before the number in the list.
+- **Threat.** `UnitDetailedThreatSituation("player", unit)` answers tanking, a status,
+  the percent of what pulls the mob (100: it turns), the raw percent and a value; all
+  of them may be secret in a fight.
+- **Nameplates.** `C_NamePlate.GetNamePlateForUnit(unit)`, the unit names
+  `nameplate1`.., the events `NAME_PLATE_UNIT_ADDED` and `NAME_PLATE_UNIT_REMOVED`.
+- **MF Nameplates** (read as data on 2026-12-09 from a copy in the game's addon folder,
+  version 1.4.5; it has no licence file, so nothing of it was copied). What the gauge
+  relies on: that addon keeps its frame on the plate under the name `MFFrame`, its
+  health bar as `.health` of that frame, and moves the game's own frame under a hidden
+  one. It also showed that a secret threat percent can be given to a status bar and to
+  a formatted text. If a later version renames those two fields, the gauge falls back
+  to the plate itself and still shows.
+
 ## 6. What the game showed
 
 Probe samples taken on 2026-12-06 (game 1.60.1, build 71309): three in combat, one in
@@ -873,3 +907,4 @@ Two fights against elites of level 51, 21 and 44 seconds, played on 0.4.1.
 [gse]: https://github.com/TimothyLuke/GSE-Advanced-Macro-Compiler/releases
 [gse-cf]: https://www.curseforge.com/wow/addons/gse-gnome-sequencer-enhanced-advanced-macros
 [lazy]: https://wowlazymacros.com/c/rogue/rogue-forever/372
+[aggro-gauge]: https://www.curseforge.com/wow/addons/aggro-gauge
