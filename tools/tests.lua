@@ -32,7 +32,7 @@ local TALENT = {
     riposte = 135265, flawlessExecution = 138268, bladeFlurry = 135258, adrenalineRush = 135254,
     precision = 135267, opportunity = 135290, premeditation = 135273, serratedBlades = 135282,
     ghostlyStrike = 135284, preparation = 135276, hemorrhage = 135278, bootKnife = 135280,
-    deathMark = 142618,
+    deathMark = 142618, masterOfDeception = 135291,
 }
 
 local function Talents(ranks)
@@ -3454,10 +3454,10 @@ test("options: the poisons tab", function()
         .. "Stone button: no Sharpening stone (edged weapons) in the bags. Nothing is on the weapon now."),
         "the hands in words")
     local checks = Widgets("CheckButton")
-    -- Four settings. Then for each kind and each hand a box for the click, for
+    -- Five settings. Then for each kind and each hand a box for the click, for
     -- Shift and for Ctrl, and a box for the hand's stone button on the lines
     -- "Nothing" and the two stones.
-    eq(#checks, 4 + 6 * #ns.Poisons.KINDS + 2 * 3, "check boxes")
+    eq(#checks, 5 + 6 * #ns.Poisons.KINDS + 2 * 3, "check boxes")
     local function Setting(key)
         for i = 1, #checks do
             if checks[i].key == key then return checks[i] end
@@ -3506,6 +3506,12 @@ test("options: the poisons tab", function()
     eq(ns.db.poisons.stones, false, "the tick is stored")
     eq(M.EffectiveShown(RogueHelperStoneOff), false, "two buttons again")
     eq(M.EffectiveShown(RogueHelperPoisonOff), true, "the first two stay")
+    -- The tick for two rows.
+    eq(Setting("stack"):GetChecked(), false, "in a row at first")
+    Setting("stack"):Click()
+    eq(ns.db.poisons.stack, true, "the tick is stored")
+    Setting("stack"):Click()
+    eq(ns.db.poisons.stack, false, "and taken off again")
     ok(not TextShown("Stone button:"), "the words follow")
     Setting("stones"):Click()
     eq(M.EffectiveShown(RogueHelperStoneOff), true, "and four")
@@ -3692,6 +3698,31 @@ test("poisons: a stone button for each hand, and what is on the weapon by name",
     eq(RogueHelperPoisons._size[1], 2 * 32 + 4, "the holder is as wide as the first two")
     eq(RogueHelperPoisonMain._point[4] .. " " .. RogueHelperPoisonOff._point[4], "0 36", "the first two")
     eq(RogueHelperStoneMain._point[4] .. " " .. RogueHelperStoneOff._point[4], "78 114", "the stone pair after a gap")
+    eq(RogueHelperStoneMain._point[5] .. " " .. RogueHelperStoneOff._point[5], "0 0", "in the same row")
+    eq(table.concat(RogueHelperPoisons._clamp, " "), "0 78 0 0", "the edge of the screen holds all four")
+
+    -- Stones under the poisons: two rows, each stone under the poison of its weapon.
+    eq(ns.db.poisons.stack, false, "in a row at first")
+    ns.db.poisons.stack = true
+    ns.Fire("SETTINGS")
+    eq(RogueHelperPoisonMain._point[4] .. " " .. RogueHelperPoisonOff._point[4], "0 36", "the first two did not move")
+    eq(RogueHelperPoisonMain._point[5] .. " " .. RogueHelperPoisonOff._point[5], "0 0", "nor down")
+    eq(RogueHelperStoneMain._point[4] .. " " .. RogueHelperStoneOff._point[4], "0 36", "each stone under its weapon's poison")
+    eq(RogueHelperStoneMain._point[5] .. " " .. RogueHelperStoneOff._point[5], "-36 -36", "one row down")
+    eq(RogueHelperPoisons._size[1] .. " " .. RogueHelperPoisons._size[2], "68 32", "the holder keeps its size")
+    eq(table.concat(RogueHelperPoisons._clamp, " "), "0 0 0 -36", "the edge of the screen holds both rows")
+    eq(RogueHelperStoneMain._attributes.macrotext, "/use item:7964\n/use 16" .. YES, "the same click")
+    -- In a fight the change waits, like every other one to a secure button.
+    Fight()
+    ns.db.poisons.stack = false
+    ns.Fire("SETTINGS")
+    eq(RogueHelperStoneMain._point[5], -36, "still under in the fight")
+    eq(P.Waiting(), true, "the change waits")
+    M.inCombat = false
+    M.Fire("PLAYER_REGEN_ENABLED")
+    M.Advance(0.5)
+    eq(RogueHelperStoneMain._point[4] .. " " .. RogueHelperStoneMain._point[5], "78 0", "beside again after the fight")
+    eq(table.concat(RogueHelperPoisons._clamp, " "), "0 78 0 0", "and the edge follows")
 
     -- A poison, then the stone: the game's call tells only the poison, the
     -- weapon's tooltip names both.
@@ -3933,6 +3964,16 @@ test("aggro: the distance at which a mob notices", function()
     eq(Radius(60, 60, 4), 24, "the player's correction")
     eq(Radius(60, 60, 90), 45, "never over 45 yards")
     eq(Radius(nil, 60, 0), nil, "no level, no distance")
+    -- In stealth: far shorter, and Master of Deception takes more off.
+    local Hidden = ns.Aggro.StealthRadius
+    eq(Hidden(60, 60, 0, 0), 7.5, "in stealth, the same level")
+    eq(Hidden(63, 60, 0, 0), 10.5, "three levels above")
+    eq(Hidden(60, 60, 0, 5), 4.5, "five points in Master of Deception")
+    eq(Hidden(60, 60, 2, 5), 6.5, "the player's correction for stealth")
+    eq(Hidden(50, 60, 0, 5), 1, "never under 1 yard")
+    eq(Hidden(-1, 60, 0, 0), 17.5, "a skull")
+    eq(Hidden(60, 60, 90, 0), 30, "never over 30 yards")
+    eq(Hidden(60, nil, 0, 0), nil, "no level, no distance")
     eq(ns.Aggro.Zone(20, 30, 20), "far", "surely outside")
     eq(ns.Aggro.Zone(15, 20, 20), "inside", "surely inside")
     eq(ns.Aggro.Zone(20, 30, 23), "close", "cannot be told")
@@ -3958,11 +3999,24 @@ test("aggro: a gauge on a mob's nameplate before the pull", function()
     eq(Gauge(ns, "nameplate1").colour, "unknown", "the game tells no distance: grey")
     M.rangeHidden = false
 
-    -- What gets no gauge.
+    -- In stealth a mob notices by another rule: the gauge stays, with that number.
     M.stealthed = true
-    eq(Gauge(ns, "nameplate1"), nil, "in stealth a mob notices by other rules")
+    plate.distance = 40
+    local hidden = Gauge(ns, "nameplate1")
+    eq(hidden.label .. " " .. hidden.colour, "11 far", "in stealth: 7.5 yards and three levels, in whole yards")
+    plate.distance = 3
+    eq(Gauge(ns, "nameplate1").colour, "inside", "3 yards in front of it: red")
+    ns.db.aggro.stealthYards = -2
+    eq(Gauge(ns, "nameplate1").label, "9", "the correction for stealth")
+    ns.db.aggro.stealthYards = 0
+    ns.db.aggro.stealth = false
+    eq(Gauge(ns, "nameplate1"), nil, "the stealth part unticked: no gauge in stealth")
+    ns.db.aggro.stealth = true
     M.stealthed = false
-    ok(Gauge(ns, "nameplate1"), "back out of stealth")
+    plate.distance = 18
+    eq(Gauge(ns, "nameplate1").label, "23", "back out of stealth, the long distance again")
+
+    -- What gets no gauge.
     plate.reaction = 4
     eq(Gauge(ns, "nameplate1"), nil, "a mob that does not attack by itself")
     plate.reaction = 2
@@ -4089,6 +4143,115 @@ test("aggro: the threat on a mob that fights, in a group", function()
     NoErrors(ns)
 end)
 
+test("aggro: the status line says why a plate has no gauge", function()
+    local ns = Start()
+    local A = ns.Aggro
+    local function Why()
+        M.Advance(0.3)
+        return A.Why()
+    end
+    eq(Why(), nil, "no plate, nothing to explain")
+    local plate = M.AddPlate("nameplate1", { level = 60, distance = 40 })
+    M.AddPlate("nameplate2", { level = 60, distance = 40 })
+    M.AddPlate("nameplate3", { level = 60, distance = 40, isPlayer = true })
+    eq(Why(), "1 x it is a player", "two gauges and a player")
+    eq(A.ReasonFor("nameplate1"), nil, "no reason for a plate with a gauge")
+    M.stealthed = true
+    eq(Why(), "1 x it is a player", "in stealth the gauges stay")
+    ns.db.aggro.stealth = false
+    local stealth = "you are in stealth, and the stealth part is off"
+    eq(Why(), "2 x " .. stealth .. ", 1 x it is a player", "the most common reason first")
+    ok(string.find(A.Status(), "on 0 of 3 nameplates", 1, true), A.Status())
+    ok(string.find(A.Status(), ". No gauge: 2 x " .. stealth .. ", 1 x it is a player", 1, true), A.Status())
+    -- The line is true the moment it is asked for, not 0.2 seconds later.
+    M.stealthed = false
+    ok(string.find(A.Status(), "on 2 of 3 nameplates", 1, true), A.Status())
+    ns.db.aggro.stealth = true
+    M.RemovePlate("nameplate2")
+    M.RemovePlate("nameplate3")
+
+    plate.reaction = 4
+    eq(Why(), "1 x it does not attack by itself", "a neutral mob")
+    plate.reaction = 2
+    plate.attackable = false
+    eq(Why(), "1 x it cannot be attacked", "not attackable")
+    plate.attackable = true
+    plate.dead = true
+    eq(Why(), "1 x it is dead", "dead")
+    plate.dead = false
+    plate.combat = true
+    eq(Why(), "1 x it fights and you are alone: it is on you", "alone")
+    M.group = "party"
+    eq(Why(), "1 x it fights and you have no threat on it", "in a group, not on its list")
+    ns.db.aggro.threat = false
+    eq(Why(), "1 x it fights, and the threat part is off", "the threat part unticked")
+    ns.db.aggro.threat = true
+    plate.combat = false
+    ns.db.aggro.pull = false
+    eq(Why(), "1 x it does not fight, and the part before the pull is off", "the pull part unticked")
+    ns.db.aggro.pull = true
+    M.secret.threat, M.barsRejectSecrets = true, true
+    plate.combat, plate.threat = true, 50
+    eq(Why(), "1 x the game's bars refuse the hidden threat", "a bar that takes no hidden value")
+    M.secret.threat, M.barsRejectSecrets = false, false
+    eq(Why(), nil, "and with a gauge again there is nothing to say")
+    NoErrors(ns)
+end)
+
+test("aggro: answers the game hides do not take the gauge away", function()
+    local ns = Start()
+    local A = ns.Aggro
+    local plate = M.AddPlate("nameplate1", { level = 63, distance = 40 })
+    eq(Gauge(ns, "nameplate1").label, "23", "everything told")
+
+    -- The level: the yards of a mob of the player's level, marked as a guess.
+    M.secret.level = true
+    local gauge = Gauge(ns, "nameplate1")
+    eq(gauge.label .. " " .. gauge.colour, "20? far", "a hidden level")
+    M.secret.level = false
+
+    -- How it stands to the player: a mob that can be attacked counts as an enemy.
+    M.secret.reaction = true
+    eq(Gauge(ns, "nameplate1").label, "23", "a hidden reaction")
+    -- Whether it can be attacked: the reaction decides.
+    M.secret.reaction, M.secret.attackable = false, true
+    eq(Gauge(ns, "nameplate1").label, "23", "hidden whether it can be attacked, and hostile")
+    plate.reaction = 5
+    eq(Gauge(ns, "nameplate1"), nil, "a friend")
+    eq(A.ReasonFor("nameplate1"), "it is not an enemy", "said so")
+    plate.reaction = 2
+    -- Neither is told: no gauge, and the status line names the game.
+    M.secret.reaction = true
+    eq(Gauge(ns, "nameplate1"), nil, "nothing says that it is an enemy")
+    eq(A.ReasonFor("nameplate1"), "the game hides whether it is an enemy", "the reason")
+    ok(string.find(A.Status(), "No gauge: 1 x the game hides whether it is an enemy", 1, true), A.Status())
+    M.secret.reaction, M.secret.attackable = false, false
+
+    -- Whether it fights. Alone: the distance, as for a mob that does not fight.
+    M.secret.fighting = true
+    plate.combat = true
+    eq(Gauge(ns, "nameplate1").label, "23", "alone, hidden whether it fights")
+    -- In a group: the threat when the game tells one, the distance otherwise.
+    M.group = "party"
+    eq(Gauge(ns, "nameplate1").label, "23", "in a group, no threat told")
+    plate.threat = 45
+    gauge = Gauge(ns, "nameplate1")
+    eq(gauge.label .. " " .. gauge.colour, "45% far", "in a group, a threat told")
+    eq(gauge.mode, "threat", "the threat half")
+    plate.threat = nil
+    eq(Gauge(ns, "nameplate1").mode, "pull", "and back to the distance")
+    -- With no distance to show (the pull part unticked) only a threat brings the gauge.
+    ns.db.aggro.pull = false
+    eq(Gauge(ns, "nameplate1"), nil, "no threat told and no distance wanted")
+    eq(A.ReasonFor("nameplate1"), "it fights and you have no threat on it", "the reason is the threat's")
+    plate.threat = 80
+    eq(Gauge(ns, "nameplate1").label, "80%", "a threat told")
+    ns.db.aggro.pull = true
+    M.secret.fighting = false
+    eq(A.fault, nil, "no fault in all of this")
+    NoErrors(ns)
+end)
+
 test("aggro: beside the health bar of MF Nameplates, of the game, or on the plate", function()
     local ns = Start()
     local plate = M.AddPlate("nameplate1").frame
@@ -4150,16 +4313,25 @@ test("aggro: the settings, the tab and /rh aggro", function()
     ok(TextShown("A small bar with a number on the nameplates of enemies"), "the Aggro tab")
     ok(TextShown("aggro gauge: on 1 of 1 nameplates"), "the state on the tab")
     local checks = Widgets("CheckButton")
-    eq(#checks, 6, "four ticks and two sides")
+    eq(#checks, 7, "five ticks and two sides")
     local function Setting(key)
         for i = 1, #checks do
             if checks[i].key == key then return checks[i] end
         end
         error("no setting " .. key)
     end
-    for _, key in ipairs({ "enabled", "pull", "threat", "number" }) do
+    for _, key in ipairs({ "enabled", "pull", "stealth", "threat", "number" }) do
         eq(Setting(key):GetChecked(), true, key .. " is ticked")
     end
+    -- In stealth: its own number, its own tick.
+    M.stealthed = true
+    eq(Gauge(ns, "nameplate1").label, "8", "in stealth: 7.5 yards at the same level")
+    Setting("stealth"):Click()
+    eq(ns.db.aggro.stealth, false, "the stealth part unticked")
+    eq(Gauge(ns, "nameplate1"), nil, "no gauge in stealth")
+    Setting("stealth"):Click()
+    ok(Gauge(ns, "nameplate1"), "and back")
+    M.stealthed = false
     Setting("number"):Click()
     eq(ns.db.aggro.number, false, "the number unticked")
     eq(Gauge(ns, "nameplate1").label, "", "a bar with no number")
@@ -4196,6 +4368,7 @@ test("aggro: the settings, the tab and /rh aggro", function()
     -- /rh reset brings the first choices back; the whole addon off hides the gauge too.
     SlashCmdList.ROGUEHELPER("reset")
     eq(ns.db.aggro.yards .. " " .. ns.db.aggro.side, "0 right", "after /rh reset")
+    eq(tostring(ns.db.aggro.stealth) .. " " .. ns.db.aggro.stealthYards, "true 0", "the stealth part too")
     ok(Gauge(ns, "nameplate1"), "on again")
     ns.db.enabled = false
     ns.Fire("SETTINGS")

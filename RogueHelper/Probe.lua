@@ -330,6 +330,7 @@ local function Sample(label, quiet)
             clicks[#clicks + 1] = hand.key .. " stone=" .. ns.Poisons.Choice(hand, "stone")
         end
         clicks[#clicks + 1] = "stone buttons " .. (ns.db.poisons.stones and "shown" or "not shown")
+            .. (ns.db.poisons.stack and ", under the poisons" or ", beside the poisons")
         add("poison clicks", table.concat(clicks, ", "))
     end
     local okGuid, guid = pcall(UnitGUID, "target")
@@ -354,6 +355,10 @@ local function Sample(label, quiet)
             else
                 add("target nameplate", "none")
             end
+            -- What the gauge would show for the target, or why nothing.
+            local mode, detail = ns.Aggro.Mode("target")
+            add("aggro gauge for the target", mode and (mode .. (detail and (", notices at " .. tostring(detail) .. " yards") or ""))
+                or ("none: " .. tostring(detail)))
             add("aggro gauge", ns.Aggro.Status())
         end)
         if not okAggro then add("aggro gauge", "ERROR: " .. Describe(problem)) end

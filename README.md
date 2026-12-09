@@ -85,7 +85,7 @@ gold border. The [quick start](https://github.com/boudou/roguehelper/wiki#quick-
 
 Version 0.7.0. Played on Subtlety with Death Mark, alone and in a party, and for a few
 fights on Combat swords; the other builds have rules from the simulator and guides but
-have not been played with it. Offline, 99 tests run against a model of the game, and
+have not been played with it. Offline, 101 tests run against a model of the game, and
 every simulator preset is replayed through the helper's list. The numbers are on the
 wiki's [Status](https://github.com/boudou/roguehelper/wiki/Status) page; what is still to be seen in game is in
 [docs/TESTING.md](docs/TESTING.md), and a report of what you saw is welcome.
@@ -95,7 +95,7 @@ wiki's [Status](https://github.com/boudou/roguehelper/wiki/Status) page; what is
 ```
 cd tools
 npm install      # once
-npm run all      # syntax check and 99 tests, one to two minutes
+npm run all      # syntax check and 101 tests, one to two minutes
 npm run sims     # every simulator log in logs/ against the helper's list
 ```
 

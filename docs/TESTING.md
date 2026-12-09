@@ -8,9 +8,31 @@ How to record what the game does: `/rprobe`, then `/reload`; the wiki's
 [Troubleshooting](https://github.com/boudou/roguehelper/wiki/Troubleshooting#record-what-the-game-does)
 page has the steps.
 
+## 0.7.1
+
+Seen in game: the gauge runs, and `/rh status` says why plates have no gauge. Not seen:
+
+- In stealth: does a hostile mob keep its gauge, with a much smaller number (about 7 or
+  8 for a mob of your level, less with Master of Deception)? Walk at a mob from the
+  front: at which distance does it turn to you? If it is not near the number, "In
+  stealth they notice me" on the Aggro tab corrects it, and the number is worth an
+  issue. From behind you should get closer than the number: the gauge cannot tell
+  where a mob looks.
+- Does the bar turn yellow and red in stealth at all? The steps the game can tell are
+  5, 8, 10 and 15 yards, so the colour is coarse at these distances.
+- The tick "In stealth too" off: are the gauges gone in stealth, and does `/rh status`
+  say `you are in stealth, and the stealth part is off`?
+- In a dungeon: does every mob that should have a gauge have one? If not, what does the
+  line `No gauge:` in `/rh status` say? Is there a "?" behind a number (the game hid the
+  mob's level)?
+- The tick "Stones under the poisons" on the Poisons tab: do the two stone buttons go
+  under the two poison buttons, did the poison buttons stay where they were, can both
+  rows be dragged by the strip, and can the lower row not leave the screen? Does the
+  Poisons tab still fit in the window with its one more line?
+
 ## 0.7.0
 
-The aggro gauge. None of it is seen in game.
+The aggro gauge. Seen in game: it runs. The rest is not seen.
 
 - After a full restart of the game: is there a tab "Aggro" in `/rh`, and do all six tabs
   fit in the window?
@@ -23,7 +45,7 @@ The aggro gauge. None of it is seen in game.
   "Mobs notice me" on the tab corrects it, and the number is worth an issue.
 - Is the bar grey on every mob? Then no "in reach" question was answered: `/rprobe` with
   a mob targeted records the line `range checks on target`.
-- In stealth: are the gauges gone? On a neutral mob and on a player: none?
+- On a neutral mob and on a player: no gauge?
 - In a group, on a mob that fights: does the bar fill with your threat and turn yellow
   and red as you near the tank? In a dungeon the game may hide the number: do the bar
   and its colour still follow?

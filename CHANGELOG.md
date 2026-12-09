@@ -4,6 +4,22 @@ Notable changes to Rogue Helper. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-09
+
+`/reload` is enough.
+
+### Added
+
+- The aggro gauge stays in stealth. There the number is the much shorter distance at which a mob that looks your way notices you: about 7.5 yards for a mob of your level, a yard more or less for each level of difference, 0.6 yards less for each point in Master of Deception, 1 to 30. It is the old game's rule from memory, a guess for this game, and the gauge cannot tell where a mob looks: behind it you can go closer. The Aggro tab has a tick for it ("In stealth too", on at first) and a correction of its own ("In stealth they notice me").
+- `/rh status` and the Aggro tab say why nameplates have no gauge: `No gauge: 3 x it is a player, 1 x it fights and you are alone: it is on you`.
+- The weapon buttons in two rows: the tick "Stones under the poisons" on the Poisons tab puts each stone button under its weapon's poison button, not to the right. In a row stays the first choice, and the poison buttons do not move either way.
+- `/rprobe` records what the gauge decides for the target, and why when it shows none.
+
+### Changed
+
+- An answer the game hides no longer takes the gauge away. A hidden level counts as your own and the number gets a "?"; a mob the game will not call an enemy but lets you attack counts as one; when the game hides whether a mob fights, the gauge shows the threat in a group and the distance otherwise.
+- The number on the gauge is in whole yards.
+
 ## [0.7.0] - 2026-12-09
 
 There is a new file: **close the game and start it again**, a `/reload` is not enough.
@@ -160,7 +176,8 @@ The first version in this repository. Everything before it was built in December
 - The settings window with a minimap button, the macro writer, `/rprobe`.
 - `RH Ghostly` as a cast sequence; Preparation as its own setting.
 
-[Unreleased]: https://github.com/boudou/roguehelper/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/boudou/roguehelper/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/boudou/roguehelper/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/boudou/roguehelper/compare/v0.6.10...v0.7.0
 [0.6.10]: https://github.com/boudou/roguehelper/compare/v0.6.9...v0.6.10
 [0.6.9]: https://github.com/boudou/roguehelper/compare/v0.6.8...v0.6.9
