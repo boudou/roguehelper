@@ -90,7 +90,7 @@ for _, name in ipairs({
     "SetAllPoints", "SetSize", "SetWidth", "SetHeight", "ClearAllPoints", "EnableMouse", "SetFrameStrata",
     "SetMovable", "SetClampedToScreen", "RegisterForDrag", "StartMoving", "StopMovingOrSizing",
     "RegisterForClicks", "SetHighlightTexture", "LockHighlight", "UnlockHighlight", "SetTexCoord",
-    "SetSpacing", "SetClampRectInsets",
+    "SetSpacing",
 }) do
     methods[name] = Noop
 end
@@ -169,6 +169,8 @@ function methods:SetFrameLevel(level)
 end
 function methods:GetFrameLevel() return self._level end
 function methods:SetPoint(...) Guard(self, "SetPoint") self._point = { ... } end
+-- Left, right, top, bottom, added to the frame's edges for "stay on the screen".
+function methods:SetClampRectInsets(...) self._clamp = { ... } end
 function methods:GetPoint()
     local p = self._point or { "CENTER", UIParent, "CENTER", 0, 0 }
     return p[1], p[2], p[3], p[4], p[5]
@@ -586,7 +588,7 @@ function UnitExists(unit)
     return unit == "player" or (unit == "target" and M.target.exists) or M.plates[unit] ~= nil
 end
 function UnitCanAttack(_, unit)
-    if M.plates[unit] then return M.plates[unit].attackable end
+    if M.plates[unit] then return MaybeSecret("attackable", M.plates[unit].attackable) end
     return unit == "target" and M.target.exists and M.target.attackable
 end
 function UnitIsDeadOrGhost(unit)
@@ -599,7 +601,7 @@ function UnitGUID(unit)
     return MaybeSecret("guid", M.target.guid)
 end
 function UnitAffectingCombat(unit)
-    if M.plates[unit] then return M.plates[unit].combat end
+    if M.plates[unit] then return MaybeSecret("fighting", M.plates[unit].combat) end
     return M.inCombat
 end
 function InCombatLockdown() return M.inCombat end
@@ -613,12 +615,12 @@ function IsInGroup() return M.group ~= nil end
 function IsInRaid() return M.group == "raid" end
 function UnitLevel(unit)
     if unit == "player" then return M.playerLevel end
-    if M.plates[unit] then return M.plates[unit].level end
+    if M.plates[unit] then return MaybeSecret("level", M.plates[unit].level) end
     return M.target.level
 end
 -- 1 to 3: a mob that attacks. 4: one that does not by itself. 5 and more: a friend.
 function UnitReaction(unit)
-    if M.plates[unit] then return M.plates[unit].reaction end
+    if M.plates[unit] then return MaybeSecret("reaction", M.plates[unit].reaction) end
     if unit == "target" and M.target.exists then return 2 end
 end
 -- tanking, status, percent of what pulls the mob, raw percent, threat value.
@@ -1179,6 +1181,7 @@ function M.Reset()
         health = 1000, healthMax = 1000, classification = "normal", level = 60,
     }
     M.secret = {}                    -- combo / energy / health / guid / usable = true to hide it
+                                     -- attackable / reaction / level / fighting: the same for a nameplate's unit
     M.evaluateRejectsSecrets = false -- curve:Evaluate refuses a secret argument
     M.known, M.cooldowns, M.gcd, M.usable = {}, {}, nil, {}
     M.cooldownFields = "full"        -- full / secretTimes / noFlags / hidden

@@ -14,7 +14,10 @@
 --   - The distance to a mob: only "is this spell or item in reach" is answered.
 --     So the distance is known in steps (5, 10, 15, 20 ... yards), and the bar
 --     has three colours, not a needle.
---   - In stealth a mob notices by other rules: the gauge is hidden.
+--   - In stealth a mob notices by another rule, and only what is in front of
+--     it: the old rule again (about 7.5 yards at the same level, one yard more
+--     or less for each level, less with Master of Deception), with a correction
+--     of its own. Where the mob looks is not told: the number is for its front.
 --   - Threat may be hidden (a secret value): the bar and the number take it as
 --     it is, and the colour comes from a step curve of the game.
 --
@@ -40,6 +43,11 @@ local MAX_PLATES = 40
 local BASE, NEAREST, FARTHEST = 20, 5, 45
 -- A mob whose level is a skull counts as this many levels above the player.
 local SKULL = 10
+-- The same for a player in stealth: the yards at the same level with the
+-- highest rank of Stealth, the bounds, and what one point in Master of
+-- Deception takes off. From memory of the old game's rule; a guess here.
+local STEALTH_BASE, STEALTH_NEAREST, STEALTH_FARTHEST = 7.5, 1, 30
+local STEALTH_TALENT = 0.6
 
 -- Threat in percent of what pulls the mob: yellow from WARM on, red from HOT on.
 local WARM, HOT = 60, 90
@@ -66,6 +74,16 @@ function Aggro.Radius(mobLevel, playerLevel, correction)
     if mobLevel < 0 then mobLevel = playerLevel + SKULL end
     local yards = BASE + (mobLevel - playerLevel) + (tonumber(correction) or 0)
     return math.max(NEAREST, math.min(FARTHEST, yards))
+end
+
+-- The same for a player in stealth, for a mob that looks the player's way.
+-- deception: the points in Master of Deception.
+function Aggro.StealthRadius(mobLevel, playerLevel, correction, deception)
+    if type(mobLevel) ~= "number" or type(playerLevel) ~= "number" then return nil end
+    if mobLevel < 0 then mobLevel = playerLevel + SKULL end
+    local yards = STEALTH_BASE + (mobLevel - playerLevel) - STEALTH_TALENT * (tonumber(deception) or 0)
+        + (tonumber(correction) or 0)
+    return math.max(STEALTH_NEAREST, math.min(STEALTH_FARTHEST, yards))
 end
 
 ---------------------------------------------------------------------------
@@ -162,27 +180,78 @@ end
 ---------------------------------------------------------------------------
 -- What a plate shows
 ---------------------------------------------------------------------------
--- Nil (nothing), or "pull" with the radius and the zone, or "threat".
+-- An answer of the game, plain. With none, the second result says how it is
+-- missing: the game "hides" it (a secret value) or "does not tell" it.
+local function Ask(fn, ...)
+    if type(fn) ~= "function" then return nil, "does not tell" end
+    local ok, result = pcall(fn, ...)
+    if ok and ns.IsSecret(result) then return nil, "hides" end
+    if not ok then return nil, "does not tell" end
+    return result, "does not tell"
+end
+
+-- The half before the pull for a unit: "pull", the yards, the zone, and true
+-- when the yards are a rough guess. Or nil and why there is no gauge.
+local function Pull(unit, db, reaction)
+    if not db.pull then return nil, "it does not fight, and the part before the pull is off" end
+    local hidden = ns.Call(IsStealthed) == true
+    if hidden and not db.stealth then return nil, "you are in stealth, and the stealth part is off" end
+    if type(reaction) == "number" and reaction > 3 then return nil, "it does not attack by itself" end
+    -- A level the game does not tell counts as the player's own: the yards are
+    -- the base then, and the number gets a "?".
+    local theirs, mine = ns.Call(UnitLevel, unit), ns.Call(UnitLevel, "player")
+    local rough = type(theirs) ~= "number" or type(mine) ~= "number"
+    if type(theirs) ~= "number" then theirs = type(mine) == "number" and mine or 0 end
+    if type(mine) ~= "number" then mine = theirs < 0 and 0 or theirs end
+    local radius
+    if hidden then
+        radius = Aggro.StealthRadius(theirs, mine, db.stealthYards, ns.Talent and ns.Talent("masterOfDeception"))
+    else
+        radius = Aggro.Radius(theirs, mine, db.yards)
+    end
+    local low, high = Aggro.Distance(unit)
+    return "pull", radius, Aggro.Zone(low, high, radius), rough
+end
+
+-- What the gauge of a unit shows: "pull", the yards, the zone and whether the
+-- yards are rough; or "threat", followed by the same three when the pull half
+-- is to be shown should the game tell no threat; or nil and the reason, in
+-- words for the status line.
+--
+-- An answer the game hides is not taken as "no": in a dungeon it may hide what
+-- it tells in the open world, and a gauge that is a little wrong is worth more
+-- there than none. Only "is this an enemy at all" must be known.
 function Aggro.Mode(unit)
     local db = ns.db and ns.db.aggro
-    if not (db and db.enabled and ns.db.enabled) then return nil end
-    if ns.Call(UnitCanAttack, "player", unit) ~= true or ns.Call(UnitIsDeadOrGhost, "player") == true then return nil end
-    if ns.Call(UnitIsDeadOrGhost, unit) == true or ns.Call(UnitIsPlayer, unit) == true then return nil end
-    local fighting = ns.Call(UnitAffectingCombat, unit)
-    if fighting == true then
-        -- Alone every mob that fights is on the player: nothing to tell.
-        if db.threat and ns.Call(IsInGroup) == true then return "threat" end
-        return nil
-    end
-    if fighting ~= false or not db.pull then return nil end
-    if ns.Call(IsStealthed) == true then return nil end
-    -- 4 is a mob that does not attack by itself; friendlier ones cannot be attacked.
+    if not (db and db.enabled and ns.db.enabled) then return nil, "the gauge is off" end
+    if ns.Call(UnitIsDeadOrGhost, "player") == true then return nil, "you are dead" end
+    if ns.Call(UnitIsPlayer, unit) == true then return nil, "it is a player" end
+    if ns.Call(UnitIsDeadOrGhost, unit) == true then return nil, "it is dead" end
+    local can, how = Ask(UnitCanAttack, "player", unit)
+    if can == false then return nil, "it cannot be attacked" end
     local reaction = ns.Call(UnitReaction, unit, "player")
-    if type(reaction) ~= "number" or reaction > 3 then return nil end
-    local radius = Aggro.Radius(ns.Call(UnitLevel, unit), ns.Call(UnitLevel, "player"), db.yards)
-    if not radius then return nil end
-    local low, high = Aggro.Distance(unit)
-    return "pull", radius, Aggro.Zone(low, high, radius)
+    if can ~= true and type(reaction) ~= "number" then
+        return nil, "the game " .. how .. " whether it is an enemy"
+    end
+    if can ~= true and reaction > 3 then return nil, "it is not an enemy" end
+
+    local fighting = ns.Call(UnitAffectingCombat, unit)
+    if fighting == false then return Pull(unit, db, reaction) end
+    local grouped, howGrouped = Ask(IsInGroup)
+    if fighting == true then
+        if not db.threat then return nil, "it fights, and the threat part is off" end
+        if grouped == true then return "threat" end
+        if grouped == false then return nil, "it fights and you are alone: it is on you" end
+        return nil, "it fights, and the game " .. howGrouped .. " whether you are in a group"
+    end
+    -- Whether it fights is not told: the threat when the game tells one, the
+    -- distance otherwise.
+    local mode, radius, zone, rough = Pull(unit, db, reaction)
+    if db.threat and grouped ~= false then
+        if mode then return "threat", radius, zone, rough end
+        return "threat"
+    end
+    return mode, radius, zone, rough
 end
 
 ---------------------------------------------------------------------------
@@ -300,16 +369,18 @@ local function Fill(gauge, value)
     gauge.hot:SetValue(value)
 end
 
-local function ShowPull(gauge, radius, zone)
+local function ShowPull(gauge, radius, zone, rough)
     Fill(gauge, 100)
     Colour(gauge, COLORS[zone] or COLORS.unknown)
-    gauge.text:SetText(ns.db.aggro.number and tostring(radius) or "")
+    -- Whole yards: the stealth rule gives halves.
+    gauge.text:SetText(ns.db.aggro.number and (math.floor(radius + 0.5) .. (rough and "?" or "")) or "")
 end
 
--- The player's threat on the unit. False when the game tells none.
+-- The player's threat on the unit. False and the reason when the game tells none.
 local function ShowThreat(gauge, unit)
+    if type(UnitDetailedThreatSituation) ~= "function" then return false, "this game has no call for threat" end
     local ok, _, _, percent = pcall(UnitDetailedThreatSituation, "player", unit)
-    if not ok then return false end
+    if not ok then return false, "the game refuses the question about threat" end
     if ns.IsSecret(percent) then
         if not curvesMade then
             curvesMade, warmCurve, hotCurve = true, StepFrom(WARM), StepFrom(HOT)
@@ -318,7 +389,7 @@ local function ShowThreat(gauge, unit)
         -- half before the pull goes on.
         if not pcall(Fill, gauge, percent) then
             Aggro.threat = "refused by the game's bars"
-            return false
+            return false, "the game's bars refuse the hidden threat"
         end
         local okWarm, warm = pcall(function() return warmCurve:Evaluate(percent) end)
         local okHot, hot = pcall(function() return hotCurve:Evaluate(percent) end)
@@ -336,7 +407,7 @@ local function ShowThreat(gauge, unit)
         Aggro.threat = "hidden"
         return true
     end
-    if type(percent) ~= "number" then return false end
+    if type(percent) ~= "number" then return false, "it fights and you have no threat on it" end
     Fill(gauge, math.max(0, math.min(100, percent)))
     Colour(gauge, percent >= HOT and COLORS.inside or percent >= WARM and COLORS.close or COLORS.far)
     gauge.text:SetText(ns.db.aggro.number and (math.floor(percent + 0.5) .. "%") or "")
@@ -344,10 +415,14 @@ local function ShowThreat(gauge, unit)
     return true
 end
 
+local reasons = {}  -- [unit] = why its plate has no gauge, in words; nil while it has one
+
 local function Update(unit, plate)
     local gauge = gauges[plate]
-    local mode, radius, zone = Aggro.Mode(unit)
+    local mode, radius, zone, rough = Aggro.Mode(unit)
     if not mode then
+        -- The second answer is the reason here.
+        reasons[unit] = radius or "not known"
         if gauge then gauge:Hide() end
         return
     end
@@ -355,14 +430,22 @@ local function Update(unit, plate)
         gauge = NewGauge(plate)
         gauges[plate] = gauge
     end
-    if mode == "pull" then
-        ShowPull(gauge, radius, zone)
-    elseif not ShowThreat(gauge, unit) then
-        gauge:Hide()
-        return
+    if mode == "threat" then
+        local shown, why = ShowThreat(gauge, unit)
+        if not shown then
+            -- With yards given, the half before the pull stands in.
+            if not radius then
+                reasons[unit] = why or "the game tells no threat"
+                gauge:Hide()
+                return
+            end
+            mode = "pull"
+        end
     end
+    if mode == "pull" then ShowPull(gauge, radius, zone, rough) end
     Place(gauge, plate)
     gauge.mode = mode
+    reasons[unit] = nil
     gauge:Show()
 end
 
@@ -398,7 +481,7 @@ end
 local function Removed(unit)
     if type(ns.Plain(unit)) ~= "string" then return end
     local plate = active[unit]
-    active[unit] = nil
+    active[unit], reasons[unit] = nil, nil
     if plate and gauges[plate] then gauges[plate]:Hide() end
 end
 
@@ -445,12 +528,46 @@ function Aggro.Status()
     if Aggro.fault then return "aggro gauge: off after a fault - " .. Aggro.fault end
     if not db.enabled then return "aggro gauge: off" end
     if not Aggro.listening then return "aggro gauge: this game tells addons nothing about nameplates" end
+    -- The plates are looked at now: the line is often read right after a change.
+    if next(active) then Safe(UpdateAll) end
+    if Aggro.fault then return "aggro gauge: off after a fault - " .. Aggro.fault end
     local shown, plates = Aggro.Count()
     local line = "aggro gauge: on " .. shown .. " of " .. plates .. " nameplates"
     if Aggro.beside then line = line .. ", beside the health bar of " .. Aggro.beside end
     if Aggro.threat then line = line .. ", threat " .. Aggro.threat end
     if plates == 0 then line = line .. " (the game must show enemy nameplates)" end
+    local why = Aggro.Why()
+    if why then line = line .. ". No gauge: " .. why end
     return line
+end
+
+-- Why the plates on screen that have no gauge have none, as the last look at
+-- them found it: "3 x you are in stealth, 1 x it is a player". Nil when every
+-- plate has a gauge.
+function Aggro.Why()
+    local counts, order = {}, {}
+    for unit, plate in pairs(active) do
+        if not (gauges[plate] and gauges[plate]:IsShown()) then
+            local reason = reasons[unit] or "not looked at yet"
+            if not counts[reason] then
+                counts[reason] = 0
+                order[#order + 1] = reason
+            end
+            counts[reason] = counts[reason] + 1
+        end
+    end
+    if #order == 0 then return nil end
+    table.sort(order, function(a, b)
+        if counts[a] ~= counts[b] then return counts[a] > counts[b] end
+        return a < b
+    end)
+    for i = 1, #order do order[i] = counts[order[i]] .. " x " .. order[i] end
+    return table.concat(order, ", ")
+end
+
+-- Why one unit's plate has no gauge, for the probe. Nil while it has one.
+function Aggro.ReasonFor(unit)
+    return reasons[unit]
 end
 
 -- For the probe: what each check answers for a unit, as text.

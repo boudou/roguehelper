@@ -389,14 +389,15 @@ local function Paint()
     end
 end
 
--- One button at its place in the row, with its macro texts. Out of combat only.
-local function Place(parts, x, size, shown)
+-- One button at its place, with its macro texts. x to the right and y up from
+-- the holder's top left corner. Out of combat only.
+local function Place(parts, x, y, size, shown)
     parts.visual:SetSize(size, size)
     parts.visual:ClearAllPoints()
-    parts.visual:SetPoint("TOPLEFT", holder, "TOPLEFT", x, 0)
+    parts.visual:SetPoint("TOPLEFT", holder, "TOPLEFT", x, y)
     parts.button:SetSize(size, size)
     parts.button:ClearAllPoints()
-    parts.button:SetPoint("TOPLEFT", holder, "TOPLEFT", x, 0)
+    parts.button:SetPoint("TOPLEFT", holder, "TOPLEFT", x, y)
     -- "shift-macrotext1" is the text for a left click with Shift held, as
     -- Easy Poisons names it. A click this list does not know (Alt, the
     -- right button, any key on a stone button) falls back to the plain
@@ -435,15 +436,19 @@ local function Arrange()
     local db = ns.db.poisons
     local size = db.size
     local pair = 2 * size + GAP
-    -- The holder is as wide as the poison pair and the stone pair sits to its
-    -- right, outside it: the first two buttons stay where the player put them
-    -- when the other two come or go. The strip to drag and the edge that keeps
-    -- the holder on the screen reach over all four.
-    local reach = db.stones and (PAIR_GAP + pair) or 0
+    -- The holder is as big as the poison pair and the stone pair sits outside
+    -- it, to its right or (the tick "stones under the poisons") under it: the
+    -- first two buttons stay where the player put them when the other two
+    -- come, go or change sides. The edge that keeps the holder on the screen
+    -- reaches over all four, and the strip to drag over what is under it.
+    local under = db.stones and db.stack
+    local reach = db.stones and not under and (PAIR_GAP + pair) or 0
+    local drop = under and (GAP + size) or 0
     holder:SetSize(pair, size)
     holder:ClearAllPoints()
     holder:SetPoint(db.point, UIParent, db.relPoint, db.x, db.y)
-    if holder.SetClampRectInsets then pcall(holder.SetClampRectInsets, holder, 0, reach, 0, 0) end
+    -- Left, right, top, bottom: a positive number is to the right or up.
+    if holder.SetClampRectInsets then pcall(holder.SetClampRectInsets, holder, 0, reach, 0, -drop) end
     holder:EnableMouse(not db.locked)
     handle:ClearAllPoints()
     handle:SetPoint("BOTTOMLEFT", holder, "TOPLEFT", 0, 0)
@@ -451,8 +456,12 @@ local function Arrange()
     if db.locked then handle:Hide() else handle:Show() end
     for i, hand in ipairs(Poisons.HANDS) do
         local x = (i - 1) * (size + GAP)
-        Place(hands[hand.key], x, size, true)
-        Place(stones[hand.key], pair + PAIR_GAP + x, size, db.stones)
+        Place(hands[hand.key], x, 0, size, true)
+        if db.stack then
+            Place(stones[hand.key], x, -(size + GAP), size, db.stones)
+        else
+            Place(stones[hand.key], pair + PAIR_GAP + x, 0, size, db.stones)
+        end
     end
     if db.shown then holder:Show() else holder:Hide() end
 end

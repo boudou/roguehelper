@@ -497,12 +497,13 @@ local function CreateAggroPanel(panel)
         .. "or it cannot be told, red when you are inside. In a group the bar fills with your threat once the mob "
         .. "fights; at 100% it turns to you. The game tells an addon neither the distance at which a mob notices "
         .. "nor how far away it is: the first is the game's old rule (20 yards at your level, one more or less "
-        .. "for each level), the second is known only in steps. In stealth the gauge is hidden.")
+        .. "for each level), the second is known only in steps. In stealth the number is the much shorter "
+        .. "distance at which a mob that looks your way notices you.")
     intro:SetPoint("TOPLEFT", LEFT, TOP)
     intro:SetWidth(WIDTH - 2 * LEFT)
     intro:SetSpacing(2)
 
-    local y = TOP - 84
+    local y = TOP - 98
     local checks = {}
     local function Line(text, key)
         local check = CheckLine(panel, LEFT, y, text, function(on)
@@ -515,6 +516,7 @@ local function CreateAggroPanel(panel)
     end
     Line("Show the gauge on enemy nameplates", "enabled")
     Line("Before the pull: the distance at which the mob notices you", "pull")
+    Line("In stealth too: the distance at which a mob that looks your way notices you", "stealth")
     Line("In a group: your threat on a mob that fights", "threat")
     Line("Show the number (yards, or percent of threat)", "number")
 
@@ -540,6 +542,15 @@ local function CreateAggroPanel(panel)
     yards:SetPoint("LEFT", yardsLabel, "RIGHT", 16, 0)
     Tip(yards, "A correction", "Add yards when mobs notice you from farther away than the number says, take "
         .. "yards off when you can walk closer. It moves every number by that much.")
+    y = y - ROW_HEIGHT - 6
+
+    local stealthLabel = Label(panel, "GameFontHighlight", "In stealth they notice me")
+    stealthLabel:SetPoint("TOPLEFT", LEFT + 4, y - 6)
+    local stealthYards = Stepper(panel)
+    stealthYards:SetPoint("LEFT", stealthLabel, "RIGHT", 16, 0)
+    Tip(stealthYards, "A correction for stealth", "The same for the number shown in stealth: add yards when a "
+        .. "mob in front of you sees you from farther away than the number says, take yards off when you can "
+        .. "walk closer.")
     y = y - ROW_HEIGHT - 14
 
     local status = Label(panel, "GameFontHighlightSmall")
@@ -552,6 +563,11 @@ local function CreateAggroPanel(panel)
         for i = 1, #sides do sides[i]:SetChecked((db.side == "left" and "left" or "right") == sides[i].choice.key) end
         yards:Set(db.yards, -10, 10, 1, "yards sooner or later (0: the game's old rule)", function(value)
             ns.db.aggro.yards = value
+            Changed()
+            Refresh()
+        end)
+        stealthYards:Set(db.stealthYards, -5, 5, 1, "yards sooner or later (0: the game's old rule)", function(value)
+            ns.db.aggro.stealthYards = value
             Changed()
             Refresh()
         end)
@@ -872,6 +888,9 @@ local function CreatePoisonsPanel(panel)
     Line("Show sharpening stones: a second button for each weapon, for its stone", "stones", "Four buttons",
         "A weapon can carry a poison and a stone together. With this ticked each weapon has a button for its "
         .. "poison and one for its stone, each with its own time left. Unticked, there are two buttons.")
+    Line("Stones under the poisons: two rows of two, not four in a row", "stack", "Two rows",
+        "The two stone buttons sit under the two poison buttons, each under the one of its weapon. "
+        .. "Unticked, they sit to the right of them. The poison buttons stay where they are either way.")
     Line("Lock the buttons (untick to drag them by the strip above them)", "locked")
     Line("Replace what is on the weapon without asking", "confirm", "Without asking",
         "The game asks before it replaces a poison or a stone. With this ticked the button also presses "

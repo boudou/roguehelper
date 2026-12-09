@@ -4,7 +4,7 @@
 local ADDON, ns = ...
 
 ns.ADDON = ADDON
-ns.VERSION = "0.7.0"
+ns.VERSION = "0.7.1"
 ns.UNKNOWN_ICON = 134400 -- the red question mark; a macro with it takes its icon from #showtooltip
 
 -- The game hides some combat values from addons ("secret" values). A secret may
@@ -276,6 +276,7 @@ local DEFAULTS = {
         main = "instant", off = "deadly",
         mainShift = "none", offShift = "none", mainCtrl = "none", offCtrl = "none",
         stones = true, mainStone = "sharpening", offStone = "sharpening",
+        stack = false,   -- the stone pair under the poison pair, not beside it
         point = "CENTER", relPoint = "CENTER", x = ns.MIDDLE.poisons[1], y = ns.MIDDLE.poisons[2],
     },
     minimap = { shown = true, angle = 200 },
@@ -283,7 +284,12 @@ local DEFAULTS = {
     -- distance at which it notices the player. threat: in a group, the player's
     -- threat on a mob that fights. number: the yards or the percent above the bar.
     -- yards: the player's correction of that distance. side: of the health bar.
-    aggro = { enabled = true, pull = true, threat = true, number = true, side = "right", yards = 0 },
+    -- stealth: the gauge stays in stealth, with the shorter distance of a mob
+    -- that looks the player's way; stealthYards corrects that one.
+    aggro = {
+        enabled = true, pull = true, threat = true, number = true, side = "right", yards = 0,
+        stealth = true, stealthYards = 0,
+    },
     -- The "Bars and keys" tab, per talent group: skip[group][line] = true when the
     -- player unticked the line, mine[group][line] = what the player keeps on that button.
     layout = { skip = {}, mine = {} },

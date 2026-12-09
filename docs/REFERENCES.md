@@ -596,7 +596,19 @@ for the target (`docs/TESTING.md`, 0.7.0).
   first version of the game, as its players measured it: about 20 yards for a mob of
   the player's level, a yard more for each level the mob is above and a yard less for
   each level below, never under 5 and never over 45. Whether WoW Forever keeps that
-  rule is not known. In stealth other rules hold, so the gauge is hidden there.
+  rule is not known.
+- **The same in stealth (0.7.1).** The game does not tell it. The old game's rule, from
+  memory of what players and the server projects that rebuilt that game wrote down:
+  a mob notices a stealthed player in front of it at about 10.5 yards less one yard
+  for each 100 points of the stealth skill (the highest rank of Stealth at level 60:
+  about 7.5 yards), a yard more for each level the mob is above the player and a yard
+  less for each level below, less with the talent Master of Deception (taken as 0.6
+  yards for each point here), never over about 30. A mob does not notice a stealthed
+  player behind it at all, and an addon cannot ask where a mob looks, so the number
+  is for the mob's front. No source was read for 0.7.1 and nothing was measured:
+  every number is a guess with a correction on the Aggro tab. Not in the rule as the
+  helper has it: lower ranks of Stealth, items and talents that add to the stealth
+  skill other than Master of Deception, and mobs that see through stealth.
 - **The distance to a mob.** The game does not tell it either. It answers "is this
   spell in reach of that unit" (`C_Spell.IsSpellInRange`) and the same for an item
   (`C_Item.IsItemInRange`), also for an item that is not in the bags. Range checks in
