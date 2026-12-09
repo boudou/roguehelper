@@ -9,8 +9,8 @@ in game. "The owner" in these pages is the maintainer, who plays the addon.
 
 | Path | What it is |
 | --- | --- |
-| `RogueHelper/` | The addon. For development a junction in the game's `Interface\AddOns` folder points here, so the game runs these files directly (see the README). |
-| `tools/` | Offline checks: `check.js` (syntax, TOC, forbidden patterns), `mock.lua` (a model of the game), `tests.lua` (89 tests), `run-tests.js` (runs them in a Lua VM), `sim-replay.js` and `sim-replay.lua` (replay simulator logs through the helper's list; `npm run sims`). |
+| `RogueHelper/` | The addon. For development a junction in the game's `Interface\AddOns` folder points here, so the game runs these files directly (see `CONTRIBUTING.md`). |
+| `tools/` | Offline checks: `check.js` (syntax, TOC, forbidden patterns), `mock.lua` (a model of the game), `tests.lua` (90 tests), `run-tests.js` (runs them in a Lua VM), `sim-replay.js` and `sim-replay.lua` (replay simulator logs through the helper's list; `npm run sims`). |
 | `logs/` | Logs exported from the simulator's web page, one fight for each rogue preset (`sim-<preset>.csv`; `wowsims-log.csv` is an older Combat SS fight). Data to read. |
 | `docs/REFERENCES.md` | Research notes and sources. |
 
@@ -81,7 +81,7 @@ The TOC loads them in this order. Each file gets the shared table `ns`.
 | `Display.lua` | The icon, the "wait" label, and the gold borders on action buttons (Blizzard bars, `EABButton`, `BT4Button`, `DominosActionButton`). Also `ns.MacroSpells`. |
 | `Macros.lua` | The list of `RH ...` macros and the code that saves them, including the rename of an old macro with the same text (`Macros.OldName`). |
 | `Layout.lua` | The proposal for action buttons and keys (`Layout.List`), the ticks and the "mine" marks per talent group, the code that applies it and puts the old state back, and the state of the setup in one line (`Layout.Summary`, `Layout.SetupLine`), said in chat after a spec switch. |
-| `Poisons.lua` | Two secure buttons, one for each weapon hand: a click uses the chosen poison or stone from the bags on that weapon (`Poisons.KINDS`, `Poisons.WAYS`, `Poisons.Best`, `Poisons.MacroText`, `Poisons.Coating`, `Poisons.Describe`, `Poisons.Tip` for the mouseover, `Poisons.Missing`). |
+| `Poisons.lua` | Four secure buttons, two for each weapon hand: the first with three clicks, the second for the hand's stone. A click uses the chosen poison or stone from the bags on that weapon (`Poisons.KINDS`, `Poisons.WAYS`, `Poisons.STONE`, `Poisons.Best`, `Poisons.MacroText`, `Poisons.Coating`, `Poisons.OnWeapon` for what is on a weapon by name, `Poisons.Describe`, `Poisons.Tip` for the mouseover, `Poisons.Missing`). |
 | `Options.lua` | The settings window (Rotation, Display, Macros, Bars and keys, Poisons tabs), the minimap button, `/rh`. |
 | `Probe.lua` | `/rprobe`: records what the game really lets an addon read, into `RogueProbeDB`. |
 
@@ -203,6 +203,30 @@ rebuild) and `POKE` (the fight state changed, redraw).
   for each click with its choice (red when `found` has no such item), then what is on the
   weapon. `Poisons.Missing(hand)` lists the clicks whose choice the bags lack; `Paint()`
   shows a red "!" for them. A new way to say something about a hand goes into `Tip`.
+- Each hand has two buttons (0.6.9). The first has the three clicks. The second is the
+  stone button (`RogueHelperStoneMain`, `RogueHelperStoneOff`): one choice, the way
+  `Poisons.STONE`, stored as `mainStone` / `offStone` (a stone kind or `none`; `Choose`
+  refuses a poison and `Choice` does not believe one from the saved file), the same text
+  for every click. `ns.db.poisons.stones` (on at first, the tick "Show sharpening stones"
+  on the Poisons tab) shows or hides the stone pair; hidden, its macro text is empty.
+  The holder keeps the width of the first pair and the stone pair is anchored to its
+  right, outside it (`PAIR_GAP`), so the first two buttons do not move when the stone
+  pair comes or goes; the drag strip and `SetClampRectInsets` reach over all four. A new
+  button is made by `Make(hand, stone)` in `CreateButtons` and lands in `faces`, which
+  `Dress()` walks.
+- What is on a weapon: `Poisons.OnWeapon(hand)` is the one source for the buttons, the
+  mouseover and `Describe`. It gives `{ poison, stone }`, each a table `{ name, seconds,
+  charges }`, `false` (surely not on) or nil (not known), and nil for the whole when the
+  game tells nothing. A kind has a `part`, `poison` or `stone`, and a button shows its
+  own part: the first button the poison (or the stone, when its plain click is a
+  stone), the stone button the stone. It joins two sources, because neither is enough
+  (seen in the click log of 2026-12-09, `docs/REFERENCES.md`, section 5):
+  `GetWeaponEnchantInfo` tells one thing on a hand, the poison when a stone is on too,
+  with the time to the second and the charges (above 0: a poison; 0: a stone); the
+  weapon's tooltip names both, in whole minutes (`ReadTooltip`: a line `<name> (<n>
+  <unit>)`, with `(<n> ...)` after it for charges; "poison" in the name makes it the
+  poison). A plain `false` from the call wins over the tooltip. `Poisons.Coating` is
+  the bare call.
 - `Probe.lua` listens to the weapon buttons (`HookScript` on `PreClick` and `PostClick`,
   nothing is changed): the values before a click are read in `PreClick`, because
   `PostClick` runs after the game's work, and one line goes into `RogueProbeDB.weapons`
@@ -213,11 +237,17 @@ rebuild) and `POKE` (the fight state changed, redraw).
   `M.Press(button, modifier, mouse)` does what the game would do with a secure button's macro text
   for that click (`"shift"`, `"ctrl"`, `"alt"` or nil; `"RightButton"` or nil)
   (`"applied"`, `"asked"`, `"nothing"`, `"hidden"`, `"no weapon"`, `"no item"`),
-  `M.coats[16]` / `M.coats[17]` is what is on the weapons, `M.secret.coats` hides it,
+  `M.coats[16]` / `M.coats[17]` is the poison on a weapon and `M.stones[16]` /
+  `M.stones[17]` the stone (an item with "poison" in its name is a poison; a poison has
+  60 charges, a stone 0), `GetWeaponEnchantInfo` tells the poison, or the stone when
+  there is no poison, `M.secret.coats` hides it all,
   `M.Press` runs the button's `PreClick` and `PostClick` around that work and holds the
   key (`M.held`, read by `IsShiftKeyDown` and the like), `C_TooltipInfo.GetInventoryItem`
-  gives a weapon's tooltip with a line `Coating <item> (<n> min)` (a made-up form: the
-  game's own wording is not known yet), frames have `HookScript`, and
+  gives a weapon's tooltip with the game's lines `Sharpened +<item level> (<n> min)`
+  and `<item> (<n> min) (<charges> |4Charge:Charges;)` ("Weighted" for a weightstone is
+  a guess), `M.Press` answers `"asked"` only when the same part is on the weapon already
+  and the text has no line for "Yes" (whether the game asks before a stone joins a
+  poison is not known), frames have `HookScript`, and
   a size, place, show, hide or attribute change on a secure frame or its holder in combat
   is an error, as in the game.
 - The icon and the weapon buttons start at `ns.MIDDLE` (`Core.lua`): the middle of the

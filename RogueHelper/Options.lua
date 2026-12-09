@@ -789,7 +789,10 @@ local function CreatePoisonsPanel(panel)
         checks[#checks + 1] = check
         y = y - ROW_HEIGHT
     end
-    Line("Show the two weapon buttons (a click puts the poison or stone on that weapon)", "shown")
+    Line("Show the weapon buttons (a click puts the poison or stone on that weapon)", "shown")
+    Line("Show sharpening stones: a second button for each weapon, for its stone", "stones", "Four buttons",
+        "A weapon can carry a poison and a stone together. With this ticked each weapon has a button for its "
+        .. "poison and one for its stone, each with its own time left. Unticked, there are two buttons.")
     Line("Lock the buttons (untick to drag them by the strip above them)", "locked")
     Line("Replace what is on the weapon without asking", "confirm", "Without asking",
         "The game asks before it replaces a poison or a stone. With this ticked the button also presses "
@@ -803,9 +806,11 @@ local function CreatePoisonsPanel(panel)
     resetPosition:SetPoint("TOPLEFT", LEFT + 330, y - 2)
     y = y - ROW_HEIGHT - 14
 
-    -- A column for each hand and each way to click its button.
-    local HAND_X, STEP, BAGS_X = { 250, 352 }, 30, 456
-    local SHORT = { click = "click", shift = "Shift", ctrl = "Ctrl" }
+    -- A column for each hand and each way to click its button, and one for
+    -- its stone button.
+    local HAND_X, STEP, BAGS_X = { 234, 358 }, 30, 484
+    local SHORT = { click = "click", shift = "Shift", ctrl = "Ctrl", stone = "stone" }
+    local COLUMNS = { Poisons.WAYS[1], Poisons.WAYS[2], Poisons.WAYS[3], Poisons.STONE }
     local function Title(text, x, down)
         local title = Label(panel, "GameFontNormalSmall", text)
         title:SetPoint("TOPLEFT", x, y - (down or 0))
@@ -815,9 +820,9 @@ local function CreatePoisonsPanel(panel)
     Title("Best in your bags", BAGS_X, 14)
     for h, hand in ipairs(Poisons.HANDS) do
         Title(hand.label, HAND_X[h])
-        for w, way in ipairs(Poisons.WAYS) do
+        for w, way in ipairs(COLUMNS) do
             local title = Title("|cffffffff" .. SHORT[way.key] .. "|r", HAND_X[h] + (w - 1) * STEP - 3, 14)
-            title:SetWidth(STEP)
+            title:SetWidth(STEP + (way == Poisons.STONE and 6 or 0))
         end
     end
     y = y - 32
@@ -830,13 +835,16 @@ local function CreatePoisonsPanel(panel)
         local label = Label(panel, "GameFontHighlight", kind.label)
         label:SetPoint("TOPLEFT", LEFT + 4, y - 5)
         for h, hand in ipairs(Poisons.HANDS) do
-            for w, way in ipairs(Poisons.WAYS) do
-                local pick = Check(panel, function() Poisons.Choose(hand, kind.key, way.key) end)
-                pick:SetPoint("TOPLEFT", HAND_X[h] + (w - 1) * STEP, y)
-                Tip(pick, hand.label .. ", " .. string.lower(way.label), kind.key == "none"
-                    and "This click does nothing." or ("This click puts " .. kind.label .. " on the weapon."))
-                pick.hand, pick.way = hand, way
-                row.picks[#row.picks + 1] = pick
+            for w, way in ipairs(COLUMNS) do
+                -- The stone button takes a stone or nothing: no box for a poison.
+                if way ~= Poisons.STONE or kind.key == "none" or kind.part == "stone" then
+                    local pick = Check(panel, function() Poisons.Choose(hand, kind.key, way.key) end)
+                    pick:SetPoint("TOPLEFT", HAND_X[h] + (w - 1) * STEP, y)
+                    Tip(pick, hand.label .. ", " .. string.lower(way.label), kind.key == "none"
+                        and "This click does nothing." or ("This click puts " .. kind.label .. " on the weapon."))
+                    pick.hand, pick.way, pick.kind = hand, way, kind
+                    row.picks[#row.picks + 1] = pick
+                end
             end
         end
         row.bags = Label(panel, "GameFontHighlightSmall")
@@ -882,9 +890,9 @@ local function CreatePoisonsPanel(panel)
         if Poisons.Waiting() then
             lines[#lines + 1] = "|cffff8040In combat: the buttons follow these settings after the fight.|r"
         end
-        lines[#lines + 1] = "A weapon can carry a poison and a stone: give the stone a click with Shift or Ctrl held. "
-            .. "The highest rank in the bags is taken. The picture shows the time left on the weapon (top), "
-            .. "its charges (bottom left) and how many you carry (bottom right)."
+        lines[#lines + 1] = "A weapon can carry a poison and a stone: the stone has a button of its own, or give it "
+            .. "a click with Shift or Ctrl held. The highest rank in the bags is taken. A picture shows the time left "
+            .. "on the weapon (top), the charges (bottom left) and how many you carry (bottom right)."
         status:SetText(table.concat(lines, "\n"))
     end
 end

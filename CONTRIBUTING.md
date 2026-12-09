@@ -18,7 +18,7 @@ npm test -- borders  # only the tests whose name contains "borders"
 npm test -- -v       # also show what the addon prints to chat
 ```
 
-To try a change in game, let the game run your clone through a junction (see "Install" in the README). Changed Lua is picked up on `/reload`; a new file or a change to the `.toc` file needs a game restart. The addon folder is live, so leave every file syntactically valid.
+To try a change in game, let the game run your clone through a junction instead of a copy (Windows, in a command prompt started as administrator): `mklink /J "<game folder>\_forever_\Interface\AddOns\RogueHelper" "<your clone>\RogueHelper"`. Changed Lua is picked up on `/reload`; a new file or a change to the `.toc` file needs a game restart. The addon folder is live, so leave every file syntactically valid.
 
 ## Before opening a pull request
 
@@ -34,6 +34,7 @@ To try a change in game, let the game run your clone through a junction (see "In
 - Plain Lua 5.1, no libraries, no XML, four spaces. Comments say why, in simple words.
 - Keep changes focused; one topic per pull request.
 - Add the change to `CHANGELOG.md` under "Unreleased".
+- The README is short on purpose. What a player needs to know is on the [wiki](https://github.com/boudou/roguehelper/wiki): when a rule, a macro, a command, a tab or the bars proposal changes, say so in the pull request, so that the wiki page is changed with it.
 
 ## Repository rules
 

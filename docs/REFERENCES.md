@@ -508,6 +508,39 @@ first screenshot was true: no poisons in the bags. To check next: does a click p
 thing on, do the clicks with a key held work, and what the game says is on the weapon
 afterwards (the click log above).
 
+Added in 0.6.9, after the click log of 2026-12-09 (25 clicks out of combat, a plain click
+set to Instant Poison and Shift + click to a sharpening stone on both hands):
+
+- **A click applies.** The count carried drops by one and `GetWeaponEnchantInfo` turns
+  true for that hand. Shift + click works the same way.
+- **What `GetWeaponEnchantInfo` gives** for a hand: has, milliseconds left, charges,
+  enchant number.
+
+  | On the weapon | has | milliseconds | charges | enchant |
+  | --- | --- | --- | --- | --- |
+  | nothing | `false` | `nil` | `nil` | `nil` |
+  | Instant Poison (item 8927) | `true` | about 1798000 | 150 | 624 |
+  | sharpening stone (item 7964) | `true` | about 1798000 | 0 | 483 |
+  | the poison, then the stone | `true` | the poison's | 150 | 624 |
+
+  So the call tells one thing on a hand, and with both on it is the poison. The log has
+  the stone going on after the poison; the other order is not in it. Charges above 0
+  mean a poison, 0 a stone.
+- **The weapon's tooltip names both**, the stone first: `Sharpened +6 (30 min)` and
+  `Instant Poison V (30 min) (150 |4Charge:Charges;)`. The time is in whole minutes.
+  The word for a weightstone is not known.
+- **What the addon does with that** (`Poisons.OnWeapon`): the names, and the stone under
+  a poison, come from the tooltip; the time to the second and the charges come from the
+  call, for the part it tells. A plain `false` from the call means nothing is on,
+  whatever the tooltip says. Each hand has a second button for its stone, and a button
+  shows its own part.
+- **Clicks that did nothing.** Some clicks made one to four seconds after another
+  changed nothing. Most likely the cast of the one before was still running; that is an
+  inference, the log does not say why.
+- Still not known: whether the game asks before a stone joins a poison (the buttons
+  pressed "Yes" by themselves in that log), what the call tells when the stone went on
+  first, and whether the tooltip of a weapon can be read in combat with something on it.
+
 Added in 0.6.3 and 0.6.4, for the "Look" of the Display tab. Read as data from the
 EllesmereUI suite in the owner's addon folder (version 10.0.8):
 
@@ -749,10 +782,12 @@ Two fights against elites of level 51, 21 and 44 seconds, played on 0.4.1.
 11. The weapon buttons. Settled on 2026-12-08: they appear, keep place and choices, the
     first red 0 was true (no poisons carried), `GetWeaponEnchantInfo` is plain in combat
     with nothing on the weapons, and `C_Secrets.ShouldUnitHealthMaxBeSecret("target")` is
-    true in combat. Open: does a click apply (no poison or stone cast is in any log), do
-    Shift and Ctrl work, does `GetWeaponEnchantInfo` report a stone or a poison that is
-    on, or is the tooltip the only source; a poison and a stone on one weapon; the other
-    stone item numbers; the same question about health out of combat.
+    true in combat. Settled on 2026-12-09 by a click log (section 5, "Added in 0.6.9"):
+    a click and a Shift + click apply, `GetWeaponEnchantInfo` reports a poison or a
+    stone that is alone, only the poison when both are on, and the tooltip names both.
+    Open: Ctrl + click, the four buttons of 0.6.9 in game, the tooltip in combat, the
+    word for a weightstone, the other stone item numbers; the same question about
+    health out of combat.
 13. The looks (Classic, Modern, Like EllesmereUI). Seen on 2026-12-08 with 0.6.3: the
     choice is stored, and one black line of one pixel with another font on size 10 texts
     cannot be told from classic. A screenshot on 0.6.4 showed the settings window in
