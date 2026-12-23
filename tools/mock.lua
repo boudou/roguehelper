@@ -90,7 +90,7 @@ for _, name in ipairs({
     "SetAllPoints", "SetSize", "SetWidth", "SetHeight", "ClearAllPoints", "EnableMouse", "SetFrameStrata",
     "SetMovable", "SetClampedToScreen", "RegisterForDrag", "StartMoving", "StopMovingOrSizing",
     "RegisterForClicks", "SetHighlightTexture", "LockHighlight", "UnlockHighlight", "SetTexCoord",
-    "SetSpacing",
+    "SetSpacing", "SetWordWrap", "SetAutoFocus", "SetTextInsets", "SetMaxLetters", "ClearFocus",
 }) do
     methods[name] = Noop
 end
@@ -429,7 +429,7 @@ end
 -- "not enough energy"; they are round figures, not a source of truth.
 local SPELLS = {
     ["Sinister Strike"] = { 1752, 45 }, ["Backstab"] = { 53, 60 }, ["Hemorrhage"] = { 16511, 35 },
-    ["Mutilate"] = { 1241582, 40 }, ["Shank"] = { 1329283, 5 }, ["Ghostly Strike"] = { 14278, 40 },
+    ["Pick Lock"] = { 1804, 0 }, ["Mutilate"] = { 1241582, 40 }, ["Shank"] = { 1329283, 5 }, ["Ghostly Strike"] = { 14278, 40 },
     ["Riposte"] = { 14251, 10 }, ["Eviscerate"] = { 2098, 35 }, ["Slice and Dice"] = { 5171, 25 },
     ["Rupture"] = { 1943, 25 }, ["Expose Armor"] = { 8647, 25 }, ["Kidney Shot"] = { 408, 25 },
     ["Death Mark"] = { 1325756, 25 }, ["Garrote"] = { 703, 50 }, ["Cheap Shot"] = { 1833, 60 },
@@ -587,6 +587,13 @@ function UnitClass() return "Rogue", M.class end
 function UnitExists(unit)
     return unit == "player" or (unit == "target" and M.target.exists) or M.plates[unit] ~= nil
 end
+-- M.target.name, M.plates[unit].name; M.secret.name hides them all.
+function UnitName(unit)
+    if M.plates[unit] then return MaybeSecret("name", M.plates[unit].name) end
+    if unit == "target" and M.target.exists then return MaybeSecret("name", M.target.name) end
+    return nil
+end
+LOCKED = "Locked"
 function UnitCanAttack(_, unit)
     if M.plates[unit] then return MaybeSecret("attackable", M.plates[unit].attackable) end
     return unit == "target" and M.target.exists and M.target.attackable
@@ -840,6 +847,7 @@ C_Container = {
         local item = M.items[stack.id]
         return {
             itemID = stack.id, stackCount = stack.count, iconFileID = 130000 + stack.id,
+            hasLoot = stack.lootable == true,
             hyperlink = item and ("|cffffffff|Hitem:" .. stack.id .. "|h[" .. item.name .. "]|h|r") or nil,
         }
     end,
@@ -859,6 +867,21 @@ function M.Give(itemID, count, name, level)
         end
     end
     error("the bags are full")
+end
+
+-- A box: M.bags[bag][slot] with lootable = true, and locked = true until the lock is picked.
+function M.GiveBox(itemID, name, locked)
+    M.Give(itemID, 1, name)
+    for bag = 0, 4 do
+        for slot = 1, 16 do
+            local stack = M.bags[bag] and M.bags[bag][slot]
+            if stack and stack.id == itemID and stack.lootable == nil then
+                stack.lootable, stack.locked = true, locked == true
+                M.Fire("BAG_UPDATE_DELAYED")
+                return bag, slot
+            end
+        end
+    end
 end
 
 local function TakeOne(itemID)
@@ -932,6 +955,13 @@ function IsAltKeyDown() return M.held == "alt" end
 -- (150 |4Charge:Charges;)". "Weighted" for a weightstone is a guess.
 -- M.secret.coats hides the texts.
 C_TooltipInfo = {
+    GetBagItem = function(bag, slot)
+        local stack = M.bags[bag] and M.bags[bag][slot]
+        if not stack then return nil end
+        local lines = { { leftText = M.items[stack.id] and M.items[stack.id].name or "?" } }
+        if stack.locked then lines[2] = { leftText = "Locked" } end
+        return { lines = lines }
+    end,
     GetInventoryItem = function(_, slot)
         if not M.weapons[slot] then return nil end
         local lines = { { leftText = "A weapon" }, { leftText = "Speed 1.80" } }
@@ -972,6 +1002,36 @@ Act = function(button, modifier, mouse)
     local prefix, suffix = modifier and (modifier .. "-") or "", mouse == "RightButton" and "2" or "1"
     if Modified(button, prefix, "type", suffix) ~= "macro" then return "nothing" end
     local text = Modified(button, prefix, "macrotext", suffix) or ""
+    -- The lines of the finder: one with that name near the player gets targeted ...
+    local name = string.match(text, "/targetexact ([^\n]+)")
+    if name then
+        M.target.exists = false
+        for _, mob in ipairs(M.near) do
+            if string.lower(mob.name) == string.lower(name) then
+                M.target.exists, M.target.name, M.target.dead = true, mob.name, mob.dead == true
+            end
+        end
+        M.Fire("PLAYER_TARGET_CHANGED")
+        return M.target.exists and "targeted" or "nobody"
+    end
+    -- ... and a bag slot is used: a lock picked, a box opened, another item used up.
+    local bag, place = string.match(text, "/use %[nocombat%] (%d+) (%d+)")
+    if bag then
+        if M.inCombat then return "in combat" end
+        bag, place = tonumber(bag), tonumber(place)
+        local stack = M.bags[bag] and M.bags[bag][place]
+        if not stack then return "empty slot" end
+        if string.find(text, "/cast [nocombat] Pick Lock\n", 1, true) then
+            if not stack.locked then return "not locked" end
+            stack.locked = false
+            M.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 1804)
+            return "unlocked"
+        end
+        if stack.locked then return "locked" end
+        M.bags[bag][place] = nil
+        M.Fire("BAG_UPDATE")
+        return stack.lootable and "opened" or "used something else"
+    end
     local itemID = tonumber(string.match(text, "/use item:(%d+)"))
     local slot = tonumber(string.match(text, "/use (%d+)%s*\n") or string.match(text, "/use (%d+)%s*$"))
     if not itemID or not slot then return "nothing" end
@@ -1168,6 +1228,7 @@ function M.Reset()
     M.miss = false                   -- true: strikes miss (the cast event comes, the combo points stay)
     M.group = nil                    -- nil (alone) / "party" / "raid"
     M.playerLevel = 60
+    M.near = {}                      -- { name, dead } of everyone /targetexact can find
     M.plates = {}                    -- the nameplates on screen, see M.AddPlate
     -- Yards a spell or an item reaches, for "is it in reach" on a nameplate.
     M.reach = { ["Sinister Strike"] = 5, ["Blind"] = 10, ["Throw"] = 30 }

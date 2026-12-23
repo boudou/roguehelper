@@ -35,6 +35,8 @@ spells.
 - **Poisons and stones.** Four small buttons, two for each weapon: a click puts the
   chosen poison or sharpening stone from your bags on that weapon, and the mouseover
   names what is on it now.
+- **A finder.** A small window with the names you look for (a click targets one if it is
+  near) and the boxes in your bags: one click picks the lock, the next opens the box.
 - **An aggro gauge.** A small bar on enemy nameplates: how close you can walk before a
   mob notices you and, in a group, how near your threat is to pulling it. Works with
   the game's nameplates and with MF Nameplates.
@@ -85,7 +87,7 @@ gold border. The [quick start](https://github.com/boudou/roguehelper/wiki#quick-
 
 Version 0.7.0. Played on Subtlety with Death Mark, alone and in a party, and for a few
 fights on Combat swords; the other builds have rules from the simulator and guides but
-have not been played with it. Offline, 101 tests run against a model of the game, and
+have not been played with it. Offline, 110 tests run against a model of the game, and
 every simulator preset is replayed through the helper's list. The numbers are on the
 wiki's [Status](https://github.com/boudou/roguehelper/wiki/Status) page; what is still to be seen in game is in
 [docs/TESTING.md](docs/TESTING.md), and a report of what you saw is welcome.
@@ -95,7 +97,7 @@ wiki's [Status](https://github.com/boudou/roguehelper/wiki/Status) page; what is
 ```
 cd tools
 npm install      # once
-npm run all      # syntax check and 101 tests, one to two minutes
+npm run all      # syntax check and 110 tests, one to two minutes
 npm run sims     # every simulator log in logs/ against the helper's list
 ```
 

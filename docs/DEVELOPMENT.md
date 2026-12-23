@@ -10,7 +10,7 @@ in game. "The owner" in these pages is the maintainer, who plays the addon.
 | Path | What it is |
 | --- | --- |
 | `RogueHelper/` | The addon. For development a junction in the game's `Interface\AddOns` folder points here, so the game runs these files directly (see `CONTRIBUTING.md`). |
-| `tools/` | Offline checks: `check.js` (syntax, TOC, forbidden patterns), `mock.lua` (a model of the game), `tests.lua` (101 tests), `run-tests.js` (runs them in a Lua VM), `sim-replay.js` and `sim-replay.lua` (replay simulator logs through the helper's list; `npm run sims`). |
+| `tools/` | Offline checks: `check.js` (syntax, TOC, forbidden patterns), `mock.lua` (a model of the game), `tests.lua` (110 tests), `run-tests.js` (runs them in a Lua VM), `sim-replay.js` and `sim-replay.lua` (replay simulator logs through the helper's list; `npm run sims`). |
 | `logs/` | Logs exported from the simulator's web page, one fight for each rogue preset (`sim-<preset>.csv`; `wowsims-log.csv` is an older Combat SS fight). Data to read. |
 | `docs/REFERENCES.md` | Research notes and sources. |
 
@@ -83,7 +83,8 @@ The TOC loads them in this order. Each file gets the shared table `ns`.
 | `Layout.lua` | The proposal for action buttons and keys (`Layout.List`), the ticks and the "mine" marks per talent group, the code that applies it and puts the old state back, and the state of the setup in one line (`Layout.Summary`, `Layout.SetupLine`), said in chat after a spec switch. |
 | `Poisons.lua` | Four secure buttons, two for each weapon hand: the first with three clicks, the second for the hand's stone. A click uses the chosen poison or stone from the bags on that weapon (`Poisons.KINDS`, `Poisons.WAYS`, `Poisons.STONE`, `Poisons.Best`, `Poisons.MacroText`, `Poisons.Coating`, `Poisons.OnWeapon` for what is on a weapon by name, `Poisons.Describe`, `Poisons.Tip` for the mouseover, `Poisons.Missing`). |
 | `Aggro.lua` | The gauge on enemy nameplates: one bar and a number for each hostile mob (`Aggro.Radius`, `Aggro.StealthRadius`, `Aggro.Distance`, `Aggro.Zone`, `Aggro.Mode`, `Aggro.Anchor`, `Aggro.Status`). It does not need a rogue's spells to be known and touches no other file's frames. |
-| `Options.lua` | The settings window (Rotation, Display, Macros, Bars and keys, Poisons, Aggro tabs), the minimap button, `/rh`. |
+| `Finder.lua` | The finder window: a secure line for each target name and for each box in the bags (`Finder.Add`, `Finder.AddTarget`, `Finder.Remove`, `Finder.CleanName`, `Finder.TargetText`, `Finder.TargetState`, `Finder.Boxes`, `Finder.BoxText`, `Finder.Hide`, `Finder.Tip`, `Finder.Status`). |
+| `Options.lua` | The settings window (Rotation, Display, Macros, Bars and keys, Poisons, Aggro, Finder tabs), the minimap button, `/rh`. |
 | `Probe.lua` | `/rprobe`: records what the game really lets an addon read, into `RogueProbeDB`. |
 
 Messages between the files: `START` (addon ready), `SPELLS`, `WEAPONS`, `TALENTS`,
@@ -315,7 +316,26 @@ rebuild) and `POKE` (the fight state changed, redraw).
     `SetFormattedText` that take a secret, `IsVisible`, `IsForbidden` (`_forbidden`).
     A mock widget refuses an unknown name that starts with a capital, which is how the
     tests hold the `rawget` rule.
-- The icon and the weapon buttons start at `ns.MIDDLE` (`Core.lua`): the middle of the
+- The finder (`Finder.lua`, 0.8.0) is rows of secure buttons with a macro text, made at
+  the start and set only out of combat, like the weapon buttons: `Arrange()` gives rows
+  their entry and text, `Paint()` only writes words and colours. It acts on nothing by
+  itself; the player's click does.
+  - A name goes into a macro text, so `Finder.CleanName` takes out line ends, brackets,
+    semicolons and the like. Never put a name into a text without it.
+  - A box is named by bag and slot, because the game has no other way to tell two of a
+    kind apart. After a box is opened its loot may lie in that slot, so a row loses its
+    text (`Disarm`) at the click and as soon as its slot holds another item, and gets a
+    new one at the next look into the bags. The text has `[nocombat]`.
+  - Box rows have no button while a window is open in which a click on an item would
+    sell, store, send or trade it (`busy`).
+  - What a click found is read from the target's name a moment later. A name the game
+    hides says nothing about nameplates; after a click a living target counts as found.
+  - `ns.db.finder.targets` holds the names. `/rh reset` keeps them.
+  - The model: `M.near` (`{ name, dead }` for everyone `/targetexact` can find),
+    `M.target.name`, `M.plates[unit].name`, `M.secret.name`, `M.GiveBox(itemID, name,
+    locked)`, and `M.Press` understands `/targetexact`, `/cast [nocombat] Pick Lock`
+    and `/use [nocombat] <bag> <slot>`.
+- The icon, the weapon buttons and the finder start at `ns.MIDDLE` (`Core.lua`): the middle of the
   screen, the icon 60 above it, the buttons 20 under it, because other addons' frames sat
   where they started before. Both "back to the middle" buttons, `/rh middle` and
   `/rh reset` go there. `ns.db.placed` is the number of the last one-time move of stored

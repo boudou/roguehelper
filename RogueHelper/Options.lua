@@ -1,10 +1,12 @@
 -- Options: the settings window (/rh), the minimap button and the entry in the
--- game's addon menu. Six tabs: Rotation, Display, Macros, Bars and keys, Poisons, Aggro.
+-- game's addon menu. Seven tabs: Rotation, Display, Macros, Bars and keys, Poisons, Aggro,
+-- Finder.
 
 local _, ns = ...
 local Rotations, Macros, Display, Layout = ns.Rotations, ns.Macros, ns.Display, ns.Layout
 local Poisons = ns.Poisons
 local Aggro = ns.Aggro
+local Finder = ns.Finder
 
 local Options = {}
 ns.Options = Options
@@ -19,13 +21,14 @@ local panels = {}   -- [tab key] = { frame, refresh }
 local tabOrder = { "rotation", "display", "macros" }
 local tabTitles = {
     rotation = "Rotation", display = "Display", macros = "Macros", layout = "Bars and keys", poisons = "Poisons",
-    aggro = "Aggro",
+    aggro = "Aggro", finder = "Finder",
 }
--- Layout.lua, Poisons.lua and Aggro.lua are newer files: after a /reload without
+-- Layout.lua, Poisons.lua, Aggro.lua and Finder.lua are newer files: after a /reload without
 -- a game restart they are not loaded yet, and the window must still open.
 if Layout then tabOrder[#tabOrder + 1] = "layout" end
 if Poisons then tabOrder[#tabOrder + 1] = "poisons" end
 if Aggro then tabOrder[#tabOrder + 1] = "aggro" end
+if Finder then tabOrder[#tabOrder + 1] = "finder" end
 local tabButtons = {}
 local currentTab = "rotation"
 
@@ -573,6 +576,126 @@ local function CreateAggroPanel(panel)
         end)
         status:SetText(Aggro.Status() .. "\nWorks with the game's own nameplates and with MF Nameplates. "
             .. "Also: /rh aggro on, /rh aggro off.")
+    end
+    return Refresh
+end
+
+---------------------------------------------------------------------------
+-- Finder tab
+---------------------------------------------------------------------------
+-- A field to type in, made of plain parts so that it looks the same in every look.
+local function Field(parent, width, onEnter)
+    local field = CreateFrame("EditBox", nil, parent)
+    field:SetSize(width, 22)
+    field:SetAutoFocus(false)
+    field:SetFontObject("GameFontHighlight")
+    field:SetTextInsets(6, 6, 0, 0)
+    field:SetMaxLetters(60)
+    local rim = field:CreateTexture(nil, "BACKGROUND")
+    rim:SetAllPoints(field)
+    rim:SetColorTexture(0.45, 0.45, 0.45, 1)
+    local fill = field:CreateTexture(nil, "BORDER")
+    fill:SetPoint("TOPLEFT", field, "TOPLEFT", 1, -1)
+    fill:SetPoint("BOTTOMRIGHT", field, "BOTTOMRIGHT", -1, 1)
+    fill:SetColorTexture(0.05, 0.05, 0.05, 1)
+    field:SetScript("OnEnterPressed", onEnter)
+    field:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    return field
+end
+
+local function CreateFinderPanel(panel)
+    local function Changed() ns.Fire("SETTINGS") end
+
+    local intro = Label(panel, "GameFontHighlightSmall",
+        "A small window with a line for each thing you look for. Click a target's line: it is targeted if it is "
+        .. "near, and the line says so. The line turns green by itself when its nameplate comes on screen. Boxes "
+        .. "and other things to open come up when they are in your bags: one click picks the lock, the next opens "
+        .. "it. Right click takes a line away. The window is gone while it has nothing to show; drag it by its title.")
+    intro:SetPoint("TOPLEFT", LEFT, TOP)
+    intro:SetWidth(WIDTH - 2 * LEFT)
+    intro:SetSpacing(2)
+
+    local y = TOP - 62
+    local ticks = {}
+    for _, line in ipairs({
+        { "Show the finder window", "shown" },
+        { "Targets from the list below", "names" },
+        { "Boxes in my bags (to unlock, to open)", "boxes" },
+        { "A click also puts the star mark over the target", "mark" },
+        { "Lock the window in its place", "locked" },
+    }) do
+        local check = CheckLine(panel, LEFT, y, line[1], function(on)
+            ns.db.finder[line[2]] = on
+            Changed()
+        end)
+        check.key = line[2]
+        ticks[#ticks + 1] = check
+        y = y - ROW_HEIGHT
+    end
+
+    local sizeLabel = Label(panel, "GameFontHighlight", "Height of a line")
+    sizeLabel:SetPoint("TOPLEFT", LEFT + 4, y - 6)
+    local size = Stepper(panel)
+    size:SetPoint("LEFT", sizeLabel, "RIGHT", 16, 0)
+    local middle = Button(panel, "Back to the middle", 150, function() Finder.ResetPosition() end)
+    middle:SetPoint("TOPLEFT", LEFT + 330, y)
+    local hidden = Button(panel, "Show hidden boxes", 150, function() Finder.ShowHidden() end)
+    hidden:SetPoint("LEFT", middle, "RIGHT", 8, 0)
+    Tip(hidden, "Show hidden boxes", "Brings back the items you took off the window with a right click.")
+    y = y - ROW_HEIGHT - 14
+
+    local message = Label(panel, "GameFontNormalSmall")
+    local field
+    local function Told(name, problem)
+        message:SetText(name and (name .. " is on the list.") or (problem .. "."))
+        if name then field:SetText("") end
+    end
+    local function AddTyped()
+        Told(Finder.Add(field:GetText()))
+        field:ClearFocus()
+    end
+    local nameLabel = Label(panel, "GameFontHighlight", "Name")
+    nameLabel:SetPoint("TOPLEFT", LEFT + 4, y - 5)
+    field = Field(panel, 240, AddTyped)
+    field:SetPoint("TOPLEFT", LEFT + 60, y)
+    local add = Button(panel, "Add", 70, AddTyped)
+    add:SetPoint("LEFT", field, "RIGHT", 8, 0)
+    local addTarget = Button(panel, "Add my target", 130, function() Told(Finder.AddTarget()) end)
+    addTarget:SetPoint("LEFT", add, "RIGHT", 8, 0)
+    y = y - ROW_HEIGHT
+    message:SetPoint("TOPLEFT", LEFT + 60, y - 2)
+    y = y - 22
+
+    local lines = {}
+    for i = 1, Finder.MAX_TARGETS do
+        local remove = Button(panel, "Remove", 80, function(self) Finder.Remove(self.target) end)
+        remove:SetPoint("TOPLEFT", LEFT, y)
+        local name = Label(panel, "GameFontHighlight")
+        name:SetPoint("LEFT", remove, "RIGHT", 10, 0)
+        lines[i] = { remove = remove, name = name }
+        y = y - 24
+    end
+
+    local status = Label(panel, "GameFontHighlightSmall")
+    status:SetPoint("TOPLEFT", LEFT, y - 6)
+    status:SetWidth(WIDTH - 2 * LEFT)
+
+    local function Refresh()
+        local db = ns.db.finder
+        for i = 1, #ticks do ticks[i]:SetChecked(db[ticks[i].key] and true or false) end
+        size:Set(db.size, 18, 36, 2, "", function(value)
+            ns.db.finder.size = value
+            Changed()
+            Refresh()
+        end)
+        if Finder.HiddenCount() > 0 then hidden:Show() else hidden:Hide() end
+        for i, line in ipairs(lines) do
+            local name = db.targets[i]
+            line.remove.target = name
+            line.name:SetText(name or (i == 1 and "No names yet: type one above, letter for letter as the game shows it." or ""))
+            if name then line.remove:Show() else line.remove:Hide() end
+        end
+        status:SetText(Finder.Status() .. "\nAlso: /rh target <name>, /rh target remove <name>, /rh finder on, /rh finder off.")
     end
     return Refresh
 end
@@ -1163,15 +1286,15 @@ local function CreateWindow()
     local creators = {
         rotation = CreateRotationPanel, display = CreateDisplayPanel,
         macros = CreateMacrosPanel, layout = CreateLayoutPanel, poisons = CreatePoisonsPanel,
-        aggro = CreateAggroPanel,
+        aggro = CreateAggroPanel, finder = CreateFinderPanel,
     }
     for i, key in ipairs(tabOrder) do
         local panel = CreateFrame("Frame", nil, frame)
         panel:SetAllPoints(frame)
         panel:Hide()
         panels[key] = { frame = panel, refresh = creators[key](panel) }
-        local tab = Button(frame, tabTitles[key], 110, function() ShowTab(key) end)
-        tab:SetPoint("TOPLEFT", 14 + (i - 1) * 114, -32)
+        local tab = Button(frame, tabTitles[key], 94, function() ShowTab(key) end)
+        tab:SetPoint("TOPLEFT", 15 + (i - 1) * 96, -32)
         tabButtons[key] = tab
     end
 end
@@ -1318,13 +1441,39 @@ SlashCmdList.ROGUEHELPER = function(text)
         else
             Options.Open("aggro")
         end
+    elseif command == "finder" and Finder then
+        local wanted = string.lower(string.match(text, "^%s*%S+%s+(%S+)") or "")
+        if wanted == "on" or wanted == "off" then
+            ns.db.finder.shown = wanted == "on"
+            ns.Fire("SETTINGS")
+            ns.Say(Finder.Status())
+        else
+            Options.Open("finder")
+        end
+    elseif command == "target" and Finder then
+        -- The name keeps its letters: "/rh target Hogger", "/rh target remove Hogger".
+        local rest = string.match(text, "^%s*%S+%s+(.-)%s*$") or ""
+        local removed = string.match(rest, "^[Rr][Ee][Mm][Oo][Vv][Ee]%s+(.+)$")
+        if removed then
+            local name = Finder.Remove(removed)
+            ns.Say(name and (name .. " is off the list of targets.") or (removed .. " is not on the list of targets."))
+        elseif string.lower(rest) == "clear" then
+            Finder.Clear()
+            ns.Say("the list of targets is empty.")
+        else
+            local name, problem
+            if rest == "" then name, problem = Finder.AddTarget() else name, problem = Finder.Add(rest) end
+            ns.Say(name and (name .. " is on the list of targets.")
+                or (problem .. ". /rh target <name>, /rh target remove <name>, /rh target clear."))
+        end
     elseif command == "lock" or command == "unlock" then
         SetLocked(command == "lock")
     elseif command == "middle" or command == "center" then
         -- For an icon that sits under another addon's frame and cannot be found.
         Display.ResetPosition()
         if Poisons then Poisons.ResetPosition() end
-        ns.Say("the icon and the weapon buttons are in the middle of the screen. Untick their locks to drag them.")
+        if Finder then Finder.ResetPosition() end
+        ns.Say("the icon, the weapon buttons and the finder are in the middle of the screen. Untick their locks to drag them.")
     elseif command == "look" then
         -- Also the way back when a look draws something wrong and the Display tab
         -- cannot be reached.
@@ -1359,7 +1508,7 @@ SlashCmdList.ROGUEHELPER = function(text)
         ns.ResetSettings()
         ns.Say("all settings are back to their defaults.")
     else
-        ns.Say("/rh - settings  |  /rh macros  |  /rh bars  |  /rh poisons  |  /rh aggro  |  /rh check  |  /rh lock  |  /rh unlock  |  /rh middle  |  /rh look  |  /rh on  |  /rh off  |  /rh status  |  /rh list  |  /rh fights  |  /rh fights clear  |  /rh reset")
+        ns.Say("/rh - settings  |  /rh macros  |  /rh bars  |  /rh poisons  |  /rh aggro  |  /rh finder  |  /rh target <name>  |  /rh check  |  /rh lock  |  /rh unlock  |  /rh middle  |  /rh look  |  /rh on  |  /rh off  |  /rh status  |  /rh list  |  /rh fights  |  /rh fights clear  |  /rh reset")
     end
 end
 

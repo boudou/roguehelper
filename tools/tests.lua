@@ -4429,6 +4429,197 @@ test("aggro: a game with no nameplates for addons", function()
 end)
 
 ---------------------------------------------------------------------------
+-- The finder: targets to look for, boxes to open
+---------------------------------------------------------------------------
+local function FinderLine(pattern)
+    for i = 1, 14 do
+        local button = _G["RogueHelperFinder" .. i]
+        local row = button and button.row
+        if row and row.entry and M.EffectiveShown(button) and string.find(row.name:GetText() or "", pattern, 1, true) then
+            return row, row.state:GetText()
+        end
+    end
+end
+local function WithPickLock() M.Learn("Pick Lock") end
+
+test("finder: the window is gone while it has nothing to show", function()
+    local ns = Start("deathMark", WithPickLock)
+    ok(not M.EffectiveShown(RogueHelperFinder), "nothing to show")
+    SlashCmdList.ROGUEHELPER("target Old Bones")
+    ok(M.EffectiveShown(RogueHelperFinder), "a name brings it")
+    ok(FinderLine("Old Bones"), "the line keeps the letters of the name")
+    SlashCmdList.ROGUEHELPER("target remove old bones")
+    ok(not M.EffectiveShown(RogueHelperFinder), "gone again")
+    NoErrors(ns)
+end)
+
+test("finder: a click targets the name and the line tells whether it is there", function()
+    local ns = Start("deathMark", WithPickLock)
+    ns.Finder.Add("Old Bones")
+    local row, word = FinderLine("Old Bones")
+    eq(word, "", "nothing known yet")
+    eq(row.button._attributes.macrotext1, "/cleartarget\n/targetexact Old Bones\n/tm !1", "the macro")
+    eq(M.Press(row.button), "nobody", "not near")
+    M.Advance(0.6)
+    eq(select(2, FinderLine("Old Bones")), "not here", "the answer")
+    M.Advance(12)
+    eq(select(2, FinderLine("Old Bones")), "", "the answer grows old")
+    M.near = { { name = "Old Bones" } }
+    M.inCombat = true
+    eq(M.Press(row.button), "targeted", "also in a fight")
+    M.Advance(0.6)
+    eq(select(2, FinderLine("Old Bones")), "found", "found")
+    M.inCombat = false
+    M.near[1].dead = true
+    M.Press(row.button)
+    M.Advance(0.6)
+    eq(select(2, FinderLine("Old Bones")), "dead", "a dead one")
+    ns.db.finder.mark = false
+    ns.Fire("SETTINGS")
+    eq(row.button._attributes.macrotext1, "/cleartarget\n/targetexact Old Bones", "without the mark")
+    NoErrors(ns)
+end)
+
+test("finder: a nameplate turns the line green, a hidden name says nothing", function()
+    local ns = Start("deathMark", WithPickLock)
+    ns.Finder.Add("Old Bones")
+    M.AddPlate("nameplate3", { name = "Old Bones" })
+    eq(select(2, FinderLine("Old Bones")), "here", "on screen")
+    M.RemovePlate("nameplate3")
+    M.Advance(5)
+    local _, word = FinderLine("Old Bones")
+    ok(string.find(word, "^seen %ds ago$"), word)
+    M.Advance(130)
+    M.secret.name = true
+    M.AddPlate("nameplate4", { name = "Old Bones" })
+    eq(select(2, FinderLine("Old Bones")), "", "hidden: not known")
+    M.near = { { name = "Old Bones" } }
+    M.Press(FinderLine("Old Bones").button)
+    M.Advance(0.6)
+    eq(select(2, FinderLine("Old Bones")), "found", "the click answers even then")
+    NoErrors(ns)
+end)
+
+test("finder: a name cannot add a line or a condition to the macro", function()
+    local ns = Start("deathMark", WithPickLock)
+    eq(ns.Finder.Add("  Old\n/say [combat] x; Bones "), "Old say combat x Bones", "cleaned")
+    eq(ns.Finder.Add(" \n"), nil, "nothing left")
+    eq(ns.Finder.Add("OLD SAY COMBAT X BONES"), nil, "the same name twice")
+    for i = 2, ns.Finder.MAX_TARGETS do ok(ns.Finder.Add("Mob " .. i), "room for " .. i) end
+    local name, problem = ns.Finder.Add("One more")
+    eq(name, nil, "full")
+    ok(string.find(problem, "full", 1, true), problem)
+    NoErrors(ns)
+end)
+
+test("finder: a locked box is unlocked, then opened, with a click each", function()
+    local ns = Start("deathMark", WithPickLock)
+    M.GiveBox(4632, "Small Box", true)
+    M.Advance(1)
+    local row, word = FinderLine("Small Box")
+    eq(word, "unlock", "locked")
+    eq(row.button._attributes.macrotext1, "/cast [nocombat] Pick Lock\n/use [nocombat] 0 1", "the macro")
+    eq(M.Press(row.button), "unlocked", "first click")
+    M.Advance(1.5)
+    row, word = FinderLine("Small Box")
+    eq(word, "open", "now to open")
+    eq(M.Press(row.button), "opened", "second click")
+    M.Advance(1)
+    ok(not M.EffectiveShown(RogueHelperFinder), "nothing left, window gone")
+    NoErrors(ns)
+end)
+
+test("finder: a quick second click never uses what fell into the slot", function()
+    local ns = Start("deathMark", WithPickLock)
+    M.GiveBox(5523, "A Clam", false)
+    M.Advance(1)
+    local row = FinderLine("A Clam")
+    eq(M.Press(row.button), "opened", "opened")
+    M.Give(2459, 1, "Some Potion")
+    eq(M.bags[0][1].id, 2459, "the loot lies in the same slot")
+    eq(M.Press(row.button), "nothing", "the second click does nothing")
+    eq(M.bags[0][1].id, 2459, "the potion is still there")
+    -- The same without a click on the line: the box is moved by hand.
+    M.GiveBox(5523, "A Clam", false)
+    M.Advance(1)
+    row = FinderLine("A Clam")
+    M.bags[0][5], M.bags[0][2] = M.bags[0][2], M.bags[0][1]
+    M.Fire("BAG_UPDATE")
+    eq(M.Press(row.button), "nothing", "the slot holds something else")
+    M.Advance(1)
+    eq(M.Press(row.button), "opened", "the next look finds the box in its new slot")
+    NoErrors(ns)
+end)
+
+test("finder: which boxes are shown", function()
+    local ns = Start("deathMark")
+    M.GiveBox(4632, "Small Box", true)
+    M.Advance(1)
+    ok(not FinderLine("Small Box"), "no Pick Lock, no line")
+    M.Learn("Pick Lock")
+    M.Fire("SPELLS_CHANGED")
+    M.Advance(2)
+    ok(FinderLine("Small Box"), "with Pick Lock")
+    M.GiveBox(5523, "A Clam", false)
+    M.GiveBox(5523, "A Clam", false)
+    M.Advance(1)
+    ok(FinderLine("A Clam x2"), "two of a kind on one line")
+    -- At a vendor a click on a bag item would sell it.
+    M.Fire("MERCHANT_SHOW")
+    ok(not FinderLine("A Clam"), "no boxes at a vendor")
+    M.Fire("MERCHANT_CLOSED")
+    ok(FinderLine("A Clam"), "back afterwards")
+    M.Press(FinderLine("A Clam").button, nil, "RightButton")
+    ok(not FinderLine("A Clam"), "right click hides it")
+    ns.Finder.ShowHidden()
+    ok(FinderLine("A Clam"), "and it can come back")
+    ns.db.finder.boxes = false
+    ns.Fire("SETTINGS")
+    ok(not FinderLine("Small Box"), "the tick for boxes")
+    NoErrors(ns)
+end)
+
+test("finder: a fight puts changes off", function()
+    local ns = Start("deathMark", WithPickLock)
+    ns.Finder.Add("Old Bones")
+    M.inCombat = true
+    M.Fire("PLAYER_REGEN_DISABLED")
+    M.GiveBox(4632, "Small Box", true)
+    M.Advance(1)
+    ok(not FinderLine("Small Box"), "not in the fight")
+    M.Press(FinderLine("Old Bones").button, nil, "RightButton")
+    eq(select(2, FinderLine("Old Bones")), "removed", "said, but the line stays")
+    ok(string.find(ns.Finder.Status(), "waits for the end", 1, true), ns.Finder.Status())
+    M.inCombat = false
+    M.Fire("PLAYER_REGEN_ENABLED")
+    ok(not FinderLine("Old Bones"), "gone after the fight")
+    ok(FinderLine("Small Box"), "and the box is there")
+    NoErrors(ns)
+end)
+
+test("finder: the tab, and the list outlives a reset", function()
+    local ns = Start("deathMark", WithPickLock)
+    for _, look in ipairs({ "classic", "modern", "ellesmere" }) do
+        ns.db.look = look
+        ns.Fire("SETTINGS")
+        SlashCmdList.ROGUEHELPER("finder")
+        ok(TextShown("No names yet"), "the tab opens in the look " .. look)
+    end
+    M.target.name = "Old Bones"
+    ButtonNamed("Add my target"):GetScript("OnClick")()
+    ok(TextShown("Old Bones is on the list"), "the tab says so")
+    eq(#ns.db.finder.targets, 1, "stored")
+    ns.ResetSettings()
+    eq(ns.db.finder.targets[1], "Old Bones", "a reset keeps the names")
+    local remove = ButtonNamed("Remove")
+    remove:GetScript("OnClick")(remove)
+    eq(#ns.db.finder.targets, 0, "Remove")
+    SlashCmdList.ROGUEHELPER("finder off")
+    ok(string.find(ns.Finder.Status(), "off", 1, true), "off")
+    NoErrors(ns)
+end)
+
+---------------------------------------------------------------------------
 -- Run
 ---------------------------------------------------------------------------
 local passed, failed = 0, 0

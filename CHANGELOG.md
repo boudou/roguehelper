@@ -4,6 +4,19 @@ Notable changes to Rogue Helper. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-23
+
+There is a new file: **close the game and start it again**.
+
+### Added
+
+- The finder, a small window with a line for each thing you look for.
+  - **Targets.** Add a name with `/rh target <name>`, with the "+" on the window (your current target) or on the new "Finder" tab, up to ten. A click on the line targets that name if it is near, puts the star over it, and the line says "found", "dead" or "not here". The line turns green by itself when the nameplate of one comes on screen.
+  - **Boxes.** A locked box in your bags, or anything else there that opens, brings a line of its own. For a locked one the first click picks the lock and the next click opens it. The box lines are gone while a vendor, a bank, a mailbox, a trade or the auction house is open, because there a click on an item does something else.
+  - A right click takes a line away; boxes hidden that way come back with "Show hidden boxes" on the tab. The window is gone while it has nothing to show. In a fight the target lines work, and boxes and changes to the list wait for its end.
+- `/rh finder [on|off]`, `/rh target [name]`, `/rh target remove <name>`, `/rh target clear`. `/rh reset` keeps the names.
+- `/rh status` and `/rprobe` say what the finder sees.
+
 ## [0.7.2] - 2026-12-09
 
 Released as `v0.7.2`, the first release since 0.6.6: it holds 0.6.7 to 0.7.1 too, which
@@ -188,6 +201,7 @@ The first version in this repository. Everything before it was built in December
 - `RH Ghostly` as a cast sequence; Preparation as its own setting.
 
 [Unreleased]: https://github.com/boudou/roguehelper/compare/v0.7.2...HEAD
+[0.8.0]: https://github.com/boudou/roguehelper/compare/v0.7.2...main
 [0.7.2]: https://github.com/boudou/roguehelper/compare/v0.6.6...v0.7.2
 [0.7.1]: https://github.com/boudou/roguehelper/commit/2d3f22810eaad53f7288c535857f367b581b4c8a
 [0.7.0]: https://github.com/boudou/roguehelper/commit/a605cbeb368724d944d64682d52f6faa523fc278
