@@ -363,6 +363,18 @@ local function Sample(label, quiet)
         end)
         if not okAggro then add("aggro gauge", "ERROR: " .. Describe(problem)) end
     end
+    -- For the finder: is a name readable, which boxes were found, what the lines do.
+    if ns.Finder then
+        local okFinder, problem = pcall(function()
+            add("finder", ns.Finder.Status())
+            add("the game's word for a locked box", LOCKED)
+            for _, box in ipairs(ns.Finder.Boxes()) do
+                add("box in bag " .. box.bag .. " slot " .. box.slot,
+                    "item " .. box.id .. (box.locked and ", locked" or ", to open"))
+            end
+        end)
+        if not okFinder then add("finder", "ERROR: " .. Describe(problem)) end
+    end
     -- For the fight-length rules: the group, the death of the target, what was learned.
     add("IsInGroup", Read(IsInGroup))
     add("IsInRaid", Read(IsInRaid))

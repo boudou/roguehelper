@@ -4,7 +4,7 @@
 local ADDON, ns = ...
 
 ns.ADDON = ADDON
-ns.VERSION = "0.7.2"
+ns.VERSION = "0.8.0"
 ns.UNKNOWN_ICON = 134400 -- the red question mark; a macro with it takes its icon from #showtooltip
 
 -- The game hides some combat values from addons ("secret" values). A secret may
@@ -250,7 +250,7 @@ end
 ---------------------------------------------------------------------------
 -- Where the icon and the weapon buttons start, from the middle of the screen: the
 -- one place no other addon's frame sits by default. The player drags them from there.
-ns.MIDDLE = { icon = { 0, 60 }, poisons = { 0, -20 } }
+ns.MIDDLE = { icon = { 0, 60 }, poisons = { 0, -20 }, finder = { 0, -80 } }
 -- Goes up when the stored places are to be put back to the middle once.
 local PLACED = 1
 
@@ -289,6 +289,15 @@ local DEFAULTS = {
     aggro = {
         enabled = true, pull = true, threat = true, number = true, side = "right", yards = 0,
         stealth = true, stealthYards = 0,
+    },
+    -- The window with the targets to look for and the boxes to open (Finder.lua).
+    -- targets: the names, in the order they were added. names, boxes: which lines are
+    -- shown. mark: a click also puts the star over the target. hidden[item ID] = true:
+    -- a box the player does not want to see there.
+    finder = {
+        shown = true, locked = false, size = 22, names = true, boxes = true, mark = true,
+        targets = {}, hidden = {},
+        point = "TOP", relPoint = "CENTER", x = ns.MIDDLE.finder[1], y = ns.MIDDLE.finder[2],
     },
     -- The "Bars and keys" tab, per talent group: skip[group][line] = true when the
     -- player unticked the line, mine[group][line] = what the player keeps on that button.
@@ -334,10 +343,13 @@ end
 function ns.ResetSettings()
     -- "undo" is not a setting: it is the only record of the player's old bars and keys.
     -- "fights" is not one either: it is what the addon has seen (/rh fights clear empties it).
+    -- The names to look for were typed in by the player: they stay too.
+    local targets = RogueHelperDB.finder and RogueHelperDB.finder.targets
     for key in pairs(RogueHelperDB) do
         if key ~= "undo" and key ~= "fights" then RogueHelperDB[key] = nil end
     end
     Fill(RogueHelperDB, DEFAULTS)
+    if targets then RogueHelperDB.finder.targets = targets end
     ns.Fire("SETTINGS")
 end
 
@@ -347,6 +359,7 @@ end
 -- key = { first-rank spell ID, English name }. The ID gives the name in the
 -- game's language; every rank of a spell shares that name.
 local SPELL_DATA = {
+    pickLock = { 1804, "Pick Lock" },
     sinisterStrike = { 1752, "Sinister Strike" },
     backstab       = { 53, "Backstab" },
     hemorrhage     = { 16511, "Hemorrhage" },

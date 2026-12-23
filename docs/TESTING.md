@@ -8,6 +8,23 @@ How to record what the game does: `/rprobe`, then `/reload`; the wiki's
 [Troubleshooting](https://github.com/boudou/roguehelper/wiki/Troubleshooting#record-what-the-game-does)
 page has the steps.
 
+## 0.8.0
+
+Nothing of the finder has been seen in game.
+
+- After a full restart of the game: is there a tab "Finder" in `/rh`, do seven tabs fit
+  in the row, and can a name be typed in the field in the three looks?
+- `/rh target <name>` with somebody near: does a click on the line target them, does the
+  star appear and stay on a second click, and does the line say "found"? With nobody of
+  that name near: "not here"? Also in a fight?
+- Does the line turn green when the nameplate comes on screen, also in a dungeon?
+- A locked box in the bags: does a line with "unlock" come up, does one click pick the
+  lock, does the line then say "open", and does the next click open it? A box that is not
+  locked, a clam?
+- Is something on the list that is no box, or is a box missing? `/rprobe` with it in the
+  bags records what the finder sees.
+- At a vendor and at the bank: are the box lines gone, and back afterwards?
+
 ## 0.7.2
 
 Seen in game before this version: the weapon buttons in two rows. Not seen:
